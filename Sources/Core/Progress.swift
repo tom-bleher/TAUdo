@@ -46,26 +46,38 @@ extension AppData {
         courses.append(c)
     }
 
-    /// Homework cube index → Moodle deadline, per course. With duplicates (e.g. a resubmission), the last due date wins.
-    func homeworkLinks(course ci: Int) -> [Int: MoodleEvent] {
+    /// The course's deadlines you haven't hidden that belong to a homework cube (by their number), as (cube index, event).
+    private func homeworkEvents(course ci: Int) -> [(index: Int, event: MoodleEvent)] {
         guard let key = courses[ci].moodleKey,
-              let hw = courses[ci].tracks.firstIndex(where: { $0.kind == .homework }) else { return [:] }
-        var out: [Int: MoodleEvent] = [:]
-        for e in problemSets where e.courseKey == key {
-            guard let n = Classifier.assignmentNumber(e.summary), n <= courses[ci].tracks[hw].count else { continue }
-            if let old = out[n - 1], old.due > e.due { continue }
-            out[n - 1] = e
+              let hw = courses[ci].tracks.firstIndex(where: { $0.kind == .homework }) else { return [] }
+        return problemSets.compactMap { e in
+            guard e.courseKey == key, !hiddenUIDs.contains(e.uid), let n = Classifier.assignmentNumber(e.summary),
+                  n <= courses[ci].tracks[hw].count else { return nil }
+            return (n - 1, e)
         }
+    }
+
+    /// Homework cube index → Moodle deadline, per course. With duplicates (e.g. a late-submission box), the last due date
+    /// wins: it places the class marker and is what the cube opens.
+    func homeworkLinks(course ci: Int) -> [Int: MoodleEvent] {
+        var out: [Int: MoodleEvent] = [:]
+        for (i, e) in homeworkEvents(course: ci) where out[i].map({ $0.due <= e.due }) ?? true { out[i] = e }
         return out
     }
 
     func deadlines() -> [Deadline] {
+        // Every deadline with a cube's number gets that cube, so submitting any of them fills it.
         var linked: [String: (Int, Int, Int)] = [:]  // uid → (course, track, cell)
         for ci in courses.indices {
             guard let hw = courses[ci].tracks.firstIndex(where: { $0.kind == .homework }) else { continue }
-            for (i, e) in homeworkLinks(course: ci) { linked[e.uid] = (ci, hw, i) }
+            for (i, e) in homeworkEvents(course: ci) { linked[e.uid] = (ci, hw, i) }
         }
-        let exams = settings.fetchExams ? self.exams.filter { !($0.courseKey.map(ignoredCourseKeys.contains) ?? false) } : []
+        // An exam is listed under each Moodle group of its course: keep the one you track, else the first one shown.
+        let tracked = Set(courses.compactMap(\.moodleKey))
+        let shown = settings.fetchExams ? self.exams.filter { !($0.courseKey.map(ignoredCourseKeys.contains) ?? false) } : []
+        let isTracked = { (e: MoodleEvent) in e.courseKey.map(tracked.contains) ?? false }
+        var examUIDs = Set<String>()
+        let exams = (shown.filter(isTracked) + shown.filter { !isTracked($0) }).filter { examUIDs.insert($0.uid).inserted }
         let moodle = (problemSets + exams).filter { !hiddenUIDs.contains($0.uid) }.map { e in
             // Done means submitted (ticked here or reported by Moodle), not "solved": when you study ahead,
             // a cube can be done long before this year's deadline is handed in.
@@ -88,17 +100,18 @@ extension AppData {
     }
 
     /// Applies Moodle "submitted" reports: marks newly submitted deadlines done, never undoes anything.
-    /// Each deadline is applied once, so unticking one by hand sticks.
-    mutating func applySubmissions(_ ids: Set<Int>) {
+    /// Each deadline is applied once, so unticking one by hand sticks. Returns the deadlines it marked done.
+    @discardableResult
+    mutating func applySubmissions(_ ids: Set<Int>) -> [Deadline] {
+        var marked: [Deadline] = []
         for d in deadlines() {
             guard let id = d.event.moodleEventID, ids.contains(id), !submittedIDs.contains(id) else { continue }
             submittedIDs.insert(id)
-            if !d.isDone { setDone(d, true) }
+            if !d.isDone { setDone(d, true); marked.append(d) }
         }
+        return marked
     }
 
-    /// Moodle's export only looks back a few days, so keep earlier events from this semester:
-    /// past homework stays linked to its cube and the class marker stays put.
     /// What changed in a feed refresh, for alerts.
     struct FeedChanges: Equatable {
         /// Upcoming deadlines that weren't in the feed before.
@@ -108,6 +121,9 @@ extension AppData {
         static func == (a: Self, b: Self) -> Bool { a.added == b.added && a.moved.map(\.event) == b.moved.map(\.event) }
     }
 
+    /// Moodle's export only looks back a few days, so keep earlier events from this semester:
+    /// past homework stays linked to its cube and the class marker stays put. A past event missing from the part of
+    /// the past the feed still covers (from its earliest event on) was deleted or replaced (e.g. by an extension): dropped.
     @discardableResult
     mutating func mergeFeed(_ fresh: [MoodleEvent], now: Date) -> FeedChanges {
         let old = Dictionary(events.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
@@ -125,7 +141,8 @@ extension AppData {
             }
         }
         let ids = Set(fresh.map(\.uid))
-        let kept = events.filter { !ids.contains($0.uid) && $0.end < now && $0.end >= settings.semesterStart }
+        let covered = min(now, fresh.map(\.end).min() ?? now)
+        let kept = events.filter { !ids.contains($0.uid) && $0.end < covered && $0.end >= settings.semesterStart }
         events = (fresh + kept).sorted { $0.start < $1.start }
         return changes
     }

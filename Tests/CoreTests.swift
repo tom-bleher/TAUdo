@@ -48,6 +48,16 @@ final class ClassifierTests: XCTestCase {
         }
     }
 
+    /// A class session named after the homework it covers isn't a deadline, unless something is handed in there.
+    func testSessionsAboutHomework() {
+        for s in ["תרגול 5 - פתרון תרגיל בית 4", "הרצאה 3 - הסבר על תרגיל 2", "Recitation 5 - HW 4 solutions"] {
+            XCTAssertFalse(Classifier.isProblemSet(summary: s), s)
+        }
+        for s in ["תרגול 5 - הגשת תרגיל בית 4", "Recitation 5 - HW 4 due", "יש להגיש את 'תרגול 3 - תרגיל בית'"] {
+            XCTAssertTrue(Classifier.isProblemSet(summary: s), s)
+        }
+    }
+
     func testNumbers() {
         XCTAssertEqual(Classifier.assignmentNumber("תרגיל בית 3 - טורי פורייה is due"), 3)
         XCTAssertEqual(Classifier.assignmentNumber("תרגיל מס' 12"), 12)
@@ -186,6 +196,15 @@ final class ConnectTests: XCTestCase {
         XCTAssertNil(MoodleConnect.exportLink("https://moodle.tau.ac.il/my/", host: host))
     }
 
+    /// A link copied with a narrower choice ("This week", "User events") still gets every deadline.
+    func testExportLinkPresets() throws {
+        let base = "https://moodle.tau.ac.il/calendar/export_execute.php?userid=4711&authtoken=abc"
+        XCTAssertEqual(try MoodleFeed.normalize(base + "&preset_what=user&preset_time=weeknow").absoluteString,
+                       base + "&preset_what=all&preset_time=custom")
+        XCTAssertEqual(try MoodleFeed.normalize(base + "&preset_what=all&preset_time=recentupcoming").absoluteString,
+                       base + "&preset_what=all&preset_time=recentupcoming", "the bookmark's fallback range stays")
+    }
+
     func testPayload() throws {
         let json = #"{"key":"k","base":"https://moodle.tau.ac.il","exportURL":null,"v":4,"submitted":[1,3],"courses":{"0321-1":"Physics"}}"#
         var c = URLComponents(string: "taudo://sync")!
@@ -317,6 +336,16 @@ final class ReviewFixTests: XCTestCase {
         XCTAssertEqual(d.events.first { $0.uid == "updated" }?.end, Settings.day(2026, 11, 26), "feed wins")
     }
 
+    /// A past event the feed still covers but no longer has was deleted or replaced (e.g. by an extension): dropped.
+    func testMergeDropsReplacedPastEvents() {
+        let now = Settings.day(2026, 11, 24)
+        var d = AppData(courses: [])
+        let e = { (uid: String, day: Int) in MoodleEvent(uid: uid, summary: "HW", start: Settings.day(2026, 11, day), end: Settings.day(2026, 11, day)) }
+        d.events = [e("old", 2), e("replaced", 22), e("kept-in-feed", 20)]
+        d.mergeFeed([e("kept-in-feed", 20), e("extension", 26)], now: now)
+        XCTAssertEqual(Set(d.events.map(\.uid)), ["old", "kept-in-feed", "extension"])
+    }
+
     func testHomeworkMarkerWithOnlyFutureLinks() {
         let now = Settings.day(2026, 11, 24)
         let hw = Track(name: "HW", kind: .homework, count: 13, perWeek: 1)
@@ -408,6 +437,40 @@ final class ExamTabTests: XCTestCase {
         XCTAssertEqual(d.exams.map(\.summary), ["בחינת ביניים מועד מ"])
         XCTAssertEqual(d.deadlines().map(\.isExam), [true])
         XCTAssertEqual(d.dueDeadlines(), [])
+    }
+}
+
+final class HomeworkCubeTests: XCTestCase {
+    let now = Settings.day(2026, 11, 24)
+
+    func data(_ events: [(String, String, Int)]) -> AppData {
+        var d = AppData(courses: [.standard("Course", homework: "")])
+        d.courses[0].moodleKey = "K"
+        d.events = events.map { uid, title, day in
+            MoodleEvent(uid: uid, summary: title, categories: ["K"], start: now + Double(day) * 86400, end: now + Double(day) * 86400)
+        }
+        return d
+    }
+
+    /// Submitting either deadline of a homework number fills its cube; the later one still places the marker and stays open.
+    func testLateBoxSharesTheCube() {
+        var d = data([("1@x", "יש להגיש את 'תרגיל בית 3'", 1), ("2@x", "יש להגיש את 'תרגיל בית 3 - הגשה מאוחרת'", 10)])
+        XCTAssertEqual(d.homeworkLinks(course: 0)[2]?.uid, "2@x")
+        XCTAssertEqual(d.deadlines().map(\.cell?.index), [2, 2])
+        let marked = d.applySubmissions([1])
+        XCTAssertEqual(marked.map(\.id), ["1@x"])
+        XCTAssertEqual(d.courses[0].tracks.first { $0.kind == .homework }!.cells[2], .done)
+        XCTAssertFalse(d.deadlines().first { $0.id == "2@x" }!.isDone, "a sibling may be a separate hand-in")
+    }
+
+    /// A hidden deadline (another group's) never takes the cube.
+    func testHiddenDeadlineDoesNotTakeTheCube() {
+        var d = data([("1@x", "יש להגיש את 'תרגיל בית 4 - קבוצה 1'", 1), ("2@x", "יש להגיש את 'תרגיל בית 4 - קבוצה 2'", 3)])
+        d.hiddenUIDs = ["2@x"]
+        XCTAssertEqual(d.homeworkLinks(course: 0)[3]?.uid, "1@x")
+        d.applySubmissions([1])
+        XCTAssertEqual(d.courses[0].tracks.first { $0.kind == .homework }!.cells[3], .done)
+        XCTAssertTrue(d.applySubmissions([1]).isEmpty, "each report applies once")
     }
 }
 
@@ -614,11 +677,19 @@ final class DownloadSafetyTests: XCTestCase {
         let json = #"{"03661100": {"name": "x", "exams": [{"moed": "א", "date": "08/03/2027", "hour": "09:00", "type": "בחינה סופית"},"#
             + #"{"moed": "א", "date": "23/11/2026", "hour": "08:00", "type": "בחינת ביניים"},"#
             + #"{"moed": "ב", "date": "02/04/2027", "hour": "", "type": ""}]}, "03211100": {"name": "y"}}"#
-        // Two Moodle groups of the same course list its exams once.
-        let ex = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0366110002 - חשבון", "0321110001 - אלגברה"])
+        let ex = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0321110001 - אלגברה"])
         XCTAssertEqual(ex.map(\.uid), ["arazim-03661100-א-2027-03-08", "arazim-03661100-א-2026-11-23", "arazim-03661100-ב-2027-04-02"])
         XCTAssertEqual(ex[0].due, cal.date(from: DateComponents(year: 2027, month: 3, day: 8, hour: 9)))
         XCTAssertEqual(ex[0].courseKey, "0366110001 - חשבון")
+        // Two Moodle groups of one course: listed once, under the group you track.
+        var g = AppData(courses: [])
+        g.exams = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0366110002 - חשבון"])
+        XCTAssertEqual(g.exams.count, 6)
+        XCTAssertEqual(Set(g.deadlines().compactMap(\.event.courseKey)), ["0366110001 - חשבון"])
+        g.addCourse(fromMoodle: "0366110002 - חשבון")
+        XCTAssertEqual(g.deadlines().map(\.event.courseKey), Array(repeating: "0366110002 - חשבון", count: 3))
+        g.ignoredCourseKeys = ["0366110002 - חשבון"]
+        XCTAssertEqual(Set(g.deadlines().compactMap(\.event.courseKey)), ["0366110001 - חשבון"])
         XCTAssertTrue(ex.allSatisfy { Classifier.isExam($0.summary) })
         // No time: all day, and not overdue until the day is over.
         XCTAssertTrue(ex[2].isAllDay)

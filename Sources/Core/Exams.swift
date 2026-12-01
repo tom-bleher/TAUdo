@@ -23,14 +23,14 @@ enum Arazim {
     private struct Exam: Decodable { var moed: String?; var date: String?; var hour: String?; var type: String? }
 
     /// One event per exam sitting of each course, filed under its Moodle course. A course number in more than one
-    /// Moodle course (two groups) is listed once. An exam without a time is all-day, due at the end of its day.
+    /// Moodle course (two groups) is listed under each of them with the same uid; `AppData.deadlines()` keeps the one
+    /// you track. An exam without a time is all-day, due at the end of its day.
     static func exams(catalog: Data, moodleKeys: some Sequence<String>) throws -> [MoodleEvent] {
         let courses = try JSONDecoder().decode([String: Course].self, from: catalog)
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = ICS.defaultTimeZone
-        var seen = Set<String>()
         return moodleKeys.sorted().flatMap { key -> [MoodleEvent] in
-            guard let n = courseNumber(moodleKey: key), seen.insert(n).inserted, let exams = courses[n]?.exams else { return [] }
+            guard let n = courseNumber(moodleKey: key), let exams = courses[n]?.exams else { return [] }
             return exams.compactMap { x in
                 guard let day = x.date, let moed = x.moed else { return nil }
                 let hour = x.hour.flatMap { $0.isEmpty ? nil : $0 }

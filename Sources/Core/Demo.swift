@@ -38,6 +38,7 @@ enum Demo {
                                start: at(20, 9), end: at(20, 9))]
         d.manual = [ManualDeadline(title: "מבחן אמצע", due: at(12, 9), courseID: d.courses[3].id)]
         d.lastSync = now
+        d.lastStatusCheck = now
         d.settings.exportURL = "https://moodle.tau.ac.il/calendar/export_execute.php?userid=12345&authtoken=demo"
         d.settings.calendarSync = true
         return d

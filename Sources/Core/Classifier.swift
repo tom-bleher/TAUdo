@@ -43,9 +43,15 @@ enum Classifier {
     /// "Quiz 3 opens" / "נפתח ב בוחן 3" (Hebrew Moodle): an opening, not a deadline.
     private static let opening = rx(#"(\bopens|נפתח[ת]?)\s*$|^\s*נפתח[ת]?\s"#)
 
+    /// A class session named after the homework it covers ("תרגול 5 - פתרון תרגיל בית 4", "Recitation 5 - HW 4 solutions"),
+    /// unless it says something is handed in ("תרגול 5 - הגשת תרגיל בית 4").
+    private static let session = rx(#"^\s*(תרגול|הרצאה|שיעור|lecture|recitation|tutorial)(?:$|[\s\-–—:0-9])"#)
+    private static let handIn = rx(#"הגש|להגיש|מועד\s+אחרון|\b(submit|submission|due|closes|deadline)\b"#)
+
     static func isProblemSet(summary: String, description: String = "") -> Bool {
         if matches(opening, summary) { return false }
         if isExam(summary) { return true }
+        if matches(session, summary) && !isAssignmentDue(summary) && !matches(handIn, summary) { return false }
         if problemSet.contains(where: { matches($0, summary) }) { return true }
         if notProblemSet.contains(where: { matches($0, summary) }) { return false }
         if description.range(of: #"/mod/(assign|quiz)/view\.php"#, options: .regularExpression) != nil { return true }
