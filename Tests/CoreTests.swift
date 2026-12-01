@@ -410,16 +410,14 @@ final class OverdueSettingTests: XCTestCase {
 }
 
 final class ExamTabTests: XCTestCase {
-    /// Exams live in their own tab; under Deadlines and in the menu bar only when asked for.
-    func testExamsKeptOutOfDueUnlessAsked() {
+    /// Exams live in their own tab, never under Deadlines or in the menu bar.
+    func testExamsKeptOutOfDue() {
         var d = AppData(courses: [])
         let now = Settings.day(2026, 11, 24)
         d.exams = [MoodleEvent(uid: "arazim-1", summary: "בחינה מועד א", start: now + 86400, end: now + 86400)]
         d.events = [MoodleEvent(uid: "hw", summary: "יש להגיש את 'תרגיל בית 1'", start: now + 2 * 86400, end: now + 2 * 86400)]
         XCTAssertEqual(d.deadlines().map(\.id), ["arazim-1", "hw"], "reminders and calendar still get exams")
         XCTAssertEqual(d.dueDeadlines().map(\.id), ["hw"])
-        d.settings.examsWithDeadlines = true
-        XCTAssertEqual(d.dueDeadlines().map(\.id), ["arazim-1", "hw"])
     }
 
     /// A Moodle exam with a length is due when it starts; anything else when it ends.

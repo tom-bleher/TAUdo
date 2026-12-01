@@ -93,10 +93,10 @@ extension AppData {
         return (moodle + own).sorted { $0.due < $1.due }
     }
 
-    /// What the Deadlines tab and the menu bar list: exams have their own tab unless you want them here too.
-    /// (Reminders and the calendar include exams either way.)
+    /// What the Deadlines tab and the menu bar list: exams have their own tab.
+    /// (Reminders and the calendar include exams.)
     func dueDeadlines() -> [Deadline] {
-        settings.examsWithDeadlines ? deadlines() : deadlines().filter { !$0.isExam }
+        deadlines().filter { !$0.isExam }
     }
 
     /// Applies Moodle "submitted" reports: marks newly submitted deadlines done, never undoes anything.

@@ -247,11 +247,8 @@
 "{n} files on their way · opening TAUdo" = "{n} קבצים בדרך · פותח את TAUdo";
 "Let courses be self-study" = "לאפשר קורסים בלימוד עצמי";
 "Set per course under Courses: your own pace toward a finish date." = "נקבע לכל קורס בחלונית הקורסים: בקצב שלך עד תאריך סיום.";
-"Also list exams under Deadlines and in the menu bar" = "להציג מבחנים גם בלשונית המטלות ובשורת התפריטים";
-"They always have their own tab. Reminders and the calendar include them either way." = "תמיד יש להם לשונית משלהם. התזכורות והיומן כוללים אותם בכל מקרה.";
 "No upcoming exams." = "אין מבחנים קרובים.";
 "Exam dates from Arazim are off." = "מועדי המבחנים מארזים כבויים.";
-"Show" = "תצוגה";
 "Deadlines" = "מטלות";
 "Progress" = "התקדמות";
 "welcome.done" = "סיום";

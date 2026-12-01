@@ -529,10 +529,6 @@ struct ExamsSettings: View {
                 Toggle("Add exam dates from Arazim", isOn: $m.data.settings.fetchExams)
                 Note("From the public course list at arazim-project.com, once a day. Nothing about you is sent.")
             }
-            Row("Show") {
-                Toggle("Also list exams under Deadlines and in the menu bar", isOn: $m.data.settings.examsWithDeadlines)
-                Note("They always have their own tab. Reminders and the calendar include them either way.")
-            }
             Rule()
             Row("My Own") {
                 ForEach($m.data.manual) { $x in

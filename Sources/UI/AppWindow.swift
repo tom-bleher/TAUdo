@@ -33,7 +33,8 @@ struct AppWindow: View {
 
     private var subtitle: String {
         if model.syncing { return String(localized: "Syncing…") }
-        let feed = model.data.lastSync.map { String(localized: "Deadlines synced \($0.relative(to: model.now))") } ?? String(localized: "Not synced yet")
-        return feed + " · " + model.submissionsStatus
+        // Kept short to fit the title bar; when submissions need a check, the window says so above the list.
+        if let t = model.data.lastSync { return String(localized: "Synced \(t.relative(to: model.now))") }
+        return String(localized: "Not synced yet")
     }
 }
