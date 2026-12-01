@@ -48,9 +48,13 @@ enum Lang {
 }
 
 extension Date {
-    /// "בעוד יומיים" / "in 2 days", in the app's language.
-    func relative(to now: Date = .now) -> String {
-        formatted(.relative(presentation: .named).locale(Lang.locale))
+    /// "לפני יומיים" / "2 days ago", in the app's language. Views pass the model's `now`, which ticks each minute, so the
+    /// text keeps up with the clock; anything within that minute (or just ahead of it) reads as now.
+    func relative(to now: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.dateTimeStyle = .named
+        f.locale = Lang.locale
+        return f.localizedString(for: now.timeIntervalSince(self) < 60 ? now : self, relativeTo: now)
     }
 
     func long(time: Bool = true) -> String {

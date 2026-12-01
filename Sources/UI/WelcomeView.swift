@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// First-run setup: connect Moodle, pick courses, optionally a coursework folder and notifications.
+/// First-run setup: connect Moodle, install the sync bookmark, pick courses, optionally a coursework folder and notifications.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     var onDone: () -> Void
@@ -41,7 +41,13 @@ struct WelcomeView: View {
                     }
                 }
                 Divider().padding(.leading, 50)
-                step(2, done: !model.data.courses.isEmpty, title: "Choose your courses") {
+                step(2, done: model.data.lastStatusCheck != nil, title: "Sync bookmark") {
+                    Text("Moodle's calendar doesn't say what you've submitted. Click the bookmark on Moodle after you hand something in, and TAUdo marks it.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    InstallBookmarkButton()
+                }
+                Divider().padding(.leading, 50)
+                step(3, done: !model.data.courses.isEmpty, title: "Choose your courses") {
                     if !connected && model.data.courses.isEmpty {
                         Text("Your Moodle courses appear here once Moodle is connected.").foregroundStyle(.secondary)
                     } else if keys.isEmpty {
@@ -59,7 +65,7 @@ struct WelcomeView: View {
                     }
                 }
                 Divider().padding(.leading, 50)
-                step(3, done: !model.data.settings.courseworkFolder.isEmpty, title: "Course folder (optional)") {
+                step(4, done: !model.data.settings.courseworkFolder.isEmpty, title: "Course folder (optional)") {
                     Text("If you keep one folder per course, cubes can open your homework folders and recitation notes.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack {
@@ -70,7 +76,7 @@ struct WelcomeView: View {
                     }
                 }
                 Divider().padding(.leading, 50)
-                step(4, done: notificationsAsked, title: "Reminders") {
+                step(5, done: notificationsAsked, title: "Reminders") {
                     Text("TAUdo reminds you a day and a few hours before each open deadline.").foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !notificationsAsked {
@@ -91,6 +97,8 @@ struct WelcomeView: View {
                 Spacer(minLength: 12)
                 Button(String(localized: "welcome.done", defaultValue: "Done", comment: "Closes the welcome window")) {
                     if openAtLogin { try? SMAppService.mainApp.register() }
+                    // Nothing tracked yet: the courses still ticked on screen are the ones you want.
+                    if needsCourses { for k in keys where picked.contains(k) { model.addCourse(fromMoodle: k) } }
                     model.finishOnboarding(); onDone()
                 }
                 .keyboardShortcut(.defaultAction).controlSize(.large)

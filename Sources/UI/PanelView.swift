@@ -59,16 +59,18 @@ struct PanelView: View {
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
-    /// Where things stand (last sync, anything hidden) and the app's menu.
+    /// Where things stand (last sync, last submission check, anything hidden) and the app's menu.
     private var footer: some View {
         let hidden = model.hiddenCourseCount
         return HStack(spacing: 6) {
             Group {
                 if model.syncing { Text("Syncing…") }
-                else if let t = model.data.lastSync { Text("Synced \(t.relative())") }
+                else if let t = model.data.lastSync { Text("Deadlines synced \(t.relative(to: model.now))") }
                 else { Text("Not synced yet") }
+                Text(verbatim: "·").foregroundStyle(.tertiary)
+                Text(model.submissionsStatus).help(Text("Submissions update when you click the TAUdo bookmark on Moodle."))
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondary).lineLimit(1)
             if hidden > 0 {
                 Text(verbatim: "·").foregroundStyle(.tertiary)
                 Button { SettingsTab.moodle.open(openSettings) } label: { Text("\(hidden) hidden courses") }
@@ -124,7 +126,8 @@ struct TabActions: View {
         Button { Task { await model.refresh() } } label: {
             if model.syncing { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
         }
-        .disabled(model.syncing).help(Text("Refresh from Moodle")).keyboardShortcut("r")
+        .disabled(model.syncing).help(Text("Refresh deadlines from Moodle. Submissions update when you click the TAUdo bookmark on Moodle."))
+        .keyboardShortcut("r")
     }
 }
 
@@ -148,11 +151,31 @@ struct PanelContent: View {
         }
     }
 
-    /// Only things that need you: errors, connecting Moodle, linking courses.
+    /// Only things that need you: errors, connecting Moodle, checking submissions, linking courses.
     @ViewBuilder private var notices: some View {
+        let connected = !model.data.settings.exportURL.isEmpty
         if let e = model.loadError { Notice(text: e, systemImage: "exclamationmark.octagon.fill", color: .red) }
-        if let e = model.feedError { Notice(text: e, systemImage: "exclamationmark.triangle.fill", color: .orange) }
-        if model.data.settings.exportURL.isEmpty { ConnectCard() }
+        // Connecting again: what to do in the browser (without a link, the connect card says it).
+        if connected, let c = model.connectStatus {
+            Notice(text: c, systemImage: "link.circle.fill", color: .blue)
+        } else if let e = model.feedError {
+            Notice(text: e, systemImage: "exclamationmark.triangle.fill", color: .orange) {
+                if model.feedNeedsReconnect { Button("Reconnect") { model.connect() }.controlSize(.small) }
+            }
+        }
+        if !connected { ConnectCard() }
+        if let p = model.bookmarkProblem {
+            Notice(text: p.text, systemImage: "exclamationmark.triangle.fill", color: .orange) {
+                if p.reinstall { InstallBookmarkButton().controlSize(.small) } else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
+            }
+        } else if !model.uncheckedSubmissions.isEmpty {
+            // Submission status comes only from the bookmark: ask for a click once a deadline has passed since the last one.
+            Notice(text: String(localized: "Submitted something? Click the TAUdo bookmark on Moodle to mark it here."),
+                   systemImage: "tray.and.arrow.up.fill", color: .blue) {
+                if model.data.lastStatusCheck == nil { InstallBookmarkButton().controlSize(.small) }
+                else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
+            }
+        }
         if model.now > model.data.settings.semesterEnd.addingTimeInterval(14 * 86400) {
             Notice(text: String(localized: "The semester in Settings has ended. Set the new semester's dates so the class markers stay right."),
                    systemImage: "calendar.badge.exclamationmark", color: .blue) {
@@ -160,6 +183,16 @@ struct PanelContent: View {
             }
         }
         if !model.unlinkedMoodleCourses.isEmpty { LinkCourses() }
+    }
+}
+
+struct InstallBookmarkButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Install sync bookmark…") {
+            MoodleConnect.openBookmarkletPage(key: model.data.settings.syncKey, base: model.data.settings.moodleBaseURL)
+        }
     }
 }
 
@@ -225,6 +258,9 @@ struct LinkCourses: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        // Courses without a current Moodle course: linking one never unlinks another (Settings › Courses can).
+        let current = Set(model.data.moodleCourseKeys)
+        let free = model.data.courses.filter { $0.moodleKey.map { !current.contains($0) } ?? true }
         VStack(spacing: 8) {
             ForEach(model.unlinkedMoodleCourses, id: \.self) { key in
                 HStack(spacing: 8) {
@@ -235,8 +271,8 @@ struct LinkCourses: View {
                     }
                     Spacer(minLength: 8)
                     Menu("Link to…") {
-                        ForEach(model.data.courses) { c in Button(c.name) { model.link(key, to: c.id) } }
-                        if !model.data.courses.isEmpty { Divider() }
+                        ForEach(free) { c in Button(c.name) { model.link(key, to: c.id) } }
+                        if !free.isEmpty { Divider() }
                         Button("Add as a new course") { model.addCourse(fromMoodle: key) }
                         Button("Not my course") { model.ignore(moodleCourse: key) }
                     }

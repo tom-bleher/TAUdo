@@ -12,6 +12,7 @@ enum MoodleConnect {
         var exportURL: String?
         /// Moodle event IDs of assignment deadlines whose page says "submitted" (bookmark version 4 and up).
         /// nil if they couldn't be checked: then nothing counts as submitted.
+        /// Quizzes aren't checked: a quiz page lists abandoned and never-submitted attempts the same way as finished ones.
         var submitted: [Int]?
         /// Moodle event ID → its activity page, from Moodle's calendar.
         var links: [String: String]?
@@ -53,6 +54,9 @@ enum MoodleConnect {
         }
 
     }
+
+    /// The version of the bookmark this TAUdo makes; older ones are asked to be installed again.
+    static let bookmarkVersion = 6
 
     /// A usable export link for `host`, or nil (wrong site, not an export link, or the guest account).
     static func exportLink(_ s: String, host: String) -> String? {
@@ -196,22 +200,36 @@ enum MoodleConnect {
       };
       // Which assignments are submitted. An assignment leaves Moodle's to-do list once it's submitted, but also once its
       // completion condition is met (e.g. "view"), so each one that left the list is confirmed on its own page.
-      // The to-do list query is one of the few that doesn't hold the session lock. Nothing confirmed: null.
+      // The to-do list query is one of the few that doesn't hold the session lock. Couldn't check: null.
       // Moodle's calendar also gives each event's activity page, which TAUdo opens from a deadline or cube.
       let submitted = null;
       const links = {};
       const submissions = async () => {
         try {
-          const LIMIT = 50;
-          // Events due from two weeks ago (earlier ones were seen on earlier clicks) to two months ahead.
-          const since = Math.floor(Date.now() / 1000) - 14 * 86400;
+          const LIMIT = 50, DAY = 86400, nowS = Math.floor(Date.now() / 1000);
+          // Deadlines from two weeks before the last complete check on this browser (kept in Moodle's site storage,
+          // so a long gap between clicks is covered), or from three months ago on the first click, to two months ahead.
+          const last = Number(localStorage.getItem("taudo.checked")) || 0;
+          const since = Math.max(nowS - 120 * DAY, Math.min(nowS - 14 * DAY, last ? last - 14 * DAY : nowS - 90 * DAY));
           const months = [], d = new Date(since * 1000), end = new Date(Date.now() + 60 * 86400000);
           // Midnight on the 1st, so a daylight saving change can't push the last month past `end`.
           d.setDate(1); d.setHours(0, 0, 0, 0);
           while (d <= end) { months.push([d.getFullYear(), d.getMonth() + 1]); d.setMonth(d.getMonth() + 1); }
-          const [[pending], views] = await Promise.all([
-            // From `since` too: older overdue items would otherwise fill the list's 50 places.
-            ajax([["core_calendar_get_action_events_by_timesort", {timesortfrom: since, limitnum: LIMIT}]]),
+          // The to-do list, page by page (older overdue items can fill a page); stops after a few pages.
+          const todoList = async () => {
+            const evs = [];
+            for (let page = 0; page < 6; page++) {
+              const args = {timesortfrom: since, limitnum: LIMIT};
+              if (evs.length) args.aftereventid = evs[evs.length - 1].id;
+              const [r] = await ajax([["core_calendar_get_action_events_by_timesort", args]]);
+              if (!r || r.error || !r.data) return null;
+              const got = r.data.events || [];
+              evs.push(...got);
+              if (got.length < LIMIT) return {evs, full: false};
+            }
+            return {evs, full: true};
+          };
+          const [pending, views] = await Promise.all([todoList(),
             ajax(months.map(([y, m]) => ["core_calendar_get_calendar_monthly_view", {year: y, month: m, courseid: 1, day: 1}]))]);
           const events = [];
           for (const v of views) {
@@ -221,28 +239,46 @@ enum MoodleConnect {
               events.push(e);
             }
           }
-          if (!pending || pending.error || !pending.data || views.some(v => !v || v.error)) return;
-          const evs = pending.data.events || [];
-          const pendingIDs = new Set(evs.map(e => e.id));
+          // Moodle stops a batch at its first error: a missing month only means fewer deadlines to check.
+          if (!pending || !views.some(v => v && !v.error)) return;
+          const pendingIDs = new Set(pending.evs.map(e => e.id));
           // A cut-off list may have dropped some of the deadlines due at its last moment: check only before it.
-          const until = evs.length >= LIMIT ? Math.max(...evs.map(e => e.timesort || e.timestart)) : Infinity;
+          const until = pending.full ? Math.max(...pending.evs.map(e => e.timesort || e.timestart)) : Infinity;
           const check = new Map();
           for (const e of events) {
             if (e.modulename === "assign" && e.eventtype === "due" && e.url && e.timestart >= since && e.timestart < until
                 && !pendingIDs.has(e.id)) check.set(e.id, e.url);
           }
+          // Submitted, or (in a group assignment every member must submit) you did and others still have to:
+          // the group stays a draft that lists who hasn't submitted, and you're not on that list.
+          const me = String(M.cfg.userId || "");
+          const isSubmitted = html => {
+            if (/\bsubmissionstatussubmitted\b/.test(html)) return true;
+            if (!me || !/\bsubmissionstatusdraft\b/.test(html)) return false;
+            const cell = new DOMParser().parseFromString(html, "text/html").querySelector(".submissionstatusdraft");
+            const waiting = cell ? [...cell.querySelectorAll('a[href*="/user/view.php"]')]
+              .map(a => new URL(a.href, base).searchParams.get("id")) : [];
+            return waiting.length > 0 && !waiting.includes(me);
+          };
           const found = [], todo = [...check];
+          let failed = false;
           const worker = async () => {
             while (todo.length) {
               const [id, url] = todo.pop();
               try {
-                const html = await (await fetch(url, {credentials: "include"})).text();
-                if (/\bsubmissionstatussubmitted\b/.test(html)) found.push(id);
-              } catch (e) {}
+                const r = await fetch(url, {credentials: "include"});
+                const html = await r.text();
+                if (isSubmitted(html)) found.push(id);
+                // An error or login page says nothing about the submission.
+                else if (!r.ok || !/\bsubmissionstatustable\b/.test(html)) failed = true;
+              } catch (e) { failed = true; }
             }
           };
           await Promise.all([worker(), worker(), worker()]);
           submitted = found;
+          // Next time, start from here (or from where a cut-off list ended), unless a month or a page didn't load.
+          if (!failed && views.length === months.length && views.every(v => v && !v.error))
+            localStorage.setItem("taudo.checked", String(Math.min(nowS, until)));
         } catch (e) {}
       };
       // The calendar link. Moodle's export form needs only the session key and its form marker, so post it directly;
@@ -344,8 +380,8 @@ enum MoodleConnect {
         download = {courseID: cid, name, sections, count};
         took.download = Math.round(performance.now() - t0);
       }
-      ui.done(download ? __SENT__.replace("{n}", download.count) : __DONE__);
-      const payload = {v: 4, key: "__KEY__", base, exportURL, submitted, links, courses, download, recordings, took};
+      ui.done(download ? __SENT__.replace("{n}", download.count) : submitted === null ? __NOCHECK__ : __DONE__);
+      const payload = {v: __VERSION__, key: "__KEY__", base, exportURL, submitted, links, courses, download, recordings, took};
       // TAUdo takes up to 200 kB: past that, leave out the longest recording lists (TAUdo keeps each course's last one).
       const big = Object.keys(recordings).sort((a, b) => recordings[b].length - recordings[a].length);
       while (big.length && new Blob([JSON.stringify(payload)]).size > 190000) delete recordings[big.shift()];
@@ -362,10 +398,12 @@ enum MoodleConnect {
         let origin = URL(string: base).flatMap { u in u.host.map { "\(u.scheme ?? "https")://\($0)" + (u.port.map { ":\($0)" } ?? "") } } ?? base
         let gather = String(localized: "Gathering from Moodle…")
         let done = String(localized: "Done · opening TAUdo")
+        let noCheck = String(localized: "Couldn't check submissions · opening TAUdo")
         let files = String(localized: "Downloading files {n}/{total}", comment: "Keep {n} and {total} as they are")
         let sent = String(localized: "{n} files on their way · opening TAUdo", comment: "Keep {n} as it is")
         var code = bookmarkletSource.replacingOccurrences(of: "__KEY__", with: key)
             .replacingOccurrences(of: "__GATHER__", with: js(gather)).replacingOccurrences(of: "__DONE__", with: js(done))
+            .replacingOccurrences(of: "__NOCHECK__", with: js(noCheck)).replacingOccurrences(of: "__VERSION__", with: String(bookmarkVersion))
             .replacingOccurrences(of: "__FILES__", with: js(files)).replacingOccurrences(of: "__SENT__", with: js(sent))
             .replacingOccurrences(of: "__DIR__", with: Lang.isHebrew ? "rtl" : "ltr")
             .replacingOccurrences(of: "__ORIGIN__", with: js(origin)).replacingOccurrences(of: "__BASE__", with: js(base))
@@ -397,7 +435,7 @@ enum MoodleConnect {
         <li>פתחו את Moodle והתחברו.</li>
         <li>לחצו על <b>סנכרון TAUdo</b> ואשרו לדפדפן לפתוח את TAUdo.</li></ol>
         <p>הסימנייה קשורה ל־TAUdo שבמחשב הזה, כך שדפים אחרים לא יכולים לשלוח לו נתונים. אל תשתפו אותה.</p>
-        <p>TAUdo מקבל את קישור היומן ולומד אילו מטלות כבר הגשתם ואילו הקלטות יש ב־Panopto לכל קורס. אפשר ללחוץ שוב בכל עת כדי לעדכן; מועדי ההגשה מתעדכנים מעצמם.</p>
+        <p>TAUdo מקבל את קישור היומן ולומד אילו מטלות כבר הגשתם ואילו הקלטות יש ב־Panopto לכל קורס. לחצו עליה שוב בכל פעם שאתם מגישים משהו: בלי זה TAUdo לא רואה הגשות. מועדי ההגשה מתעדכנים מעצמם.</p>
         <p><b>הורדת חומרי קורס:</b> לחיצה על הסימנייה בדף של קורס מציעה להוריד את כל הקבצים שלו. TAUdo מסדר אותם בתיקיית הקורס, לפי נושאים. ייתכן שהדפדפן יבקש אישור להורדת כמה קבצים.</p>
         """ : """
         <!doctype html><html lang="en"><meta charset="utf-8"><title>TAUdo sync bookmark</title>\(style)
@@ -407,7 +445,7 @@ enum MoodleConnect {
         <li>Open Moodle and log in.</li>
         <li>Click <b>TAUdo sync</b>. Allow the browser to open TAUdo.</li></ol>
         <p>The bookmark is tied to this Mac's TAUdo, so other pages can't send it data. Don't share it.</p>
-        <p>TAUdo then gets your calendar link and learns which assignments you've submitted and which recordings each course has on Panopto. Click it again any time to update; deadlines refresh on their own.</p>
+        <p>TAUdo then gets your calendar link and learns which assignments you've submitted and which recordings each course has on Panopto. Click it again whenever you hand something in: TAUdo can't see submissions otherwise. Deadlines refresh on their own.</p>
         <p><b>Course materials:</b> click the bookmark on a course page to download all its files. TAUdo files them into the course folder, by section. Your browser may ask to allow multiple downloads.</p>
         """
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TAUdo", isDirectory: true)

@@ -7,7 +7,7 @@ import UserNotifications
 enum Notifier {
     nonisolated private static let prefix = "due."
     nonisolated private static let digestPrefix = "digest."
-    nonisolated static let category = "deadline", doneAction = "done"
+    nonisolated static let category = "deadline", doneAction = "done", linkKey = "link"
     private static var center: UNUserNotificationCenter { .current() }
     /// Whether notifications play a sound (Settings › Notifications).
     static var sound = true
@@ -44,6 +44,8 @@ enum Notifier {
         /// Reminders before each deadline (off when calendar alerts do this job).
         var reminders: Bool
         var digestHour: Int?
+        /// The deadline's Moodle page, opened by clicking its reminder.
+        var link: (Deadline) -> URL? = { _ in nil }
     }
 
     static func reschedule(_ plan: Plan, now: Date = .now) async {
@@ -67,6 +69,7 @@ enum Notifier {
                     content.body = String(localized: "Due \(d.due.medium(time: !d.event.isAllDay)) (\(relative.localizedString(for: d.due, relativeTo: fire)))")
                     content.sound = sound ? .default : nil
                     content.categoryIdentifier = category
+                    if let url = plan.link(d) { content.userInfo[linkKey] = url.absoluteString }
                     planned.append(("\(prefix)\(d.id).\(lead)", content, fire))
                 }
             }

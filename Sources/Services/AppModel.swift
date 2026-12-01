@@ -11,6 +11,10 @@ final class AppModel {
     var data: AppData { didSet { save() } }
     var now = Date()
     var feedError: String?
+    /// The feed error is about the link itself (rejected, expired), not the network: connecting again fixes it.
+    var feedNeedsReconnect = false
+    /// Set when the last bookmark click didn't get through; cleared by the next one that does.
+    var bookmarkProblem: BookmarkProblem?
     var calendarStatus: String?
     /// Calendars TAUdo may write to (empty until calendar access is granted).
     var calendarChoices: [CalendarSync.Choice] = []
@@ -142,7 +146,10 @@ final class AppModel {
                     feedError = nil
                 } catch {
                     feedError = error.localizedDescription
+                    feedNeedsReconnect = error is MoodleFeed.FeedError
                 }
+            } else {
+                feedError = nil
             }
             await refreshExams()
             await scanFiles()
@@ -157,11 +164,12 @@ final class AppModel {
     /// On failure the last known dates stay.
     private func refreshExams() async {
         guard data.settings.fetchExams, data.examsFetched.map({ Date().timeIntervalSince($0) > 86400 }) ?? true else { return }
-        let keys = Set(data.courses.compactMap(\.moodleKey)).union(data.moodleCourseKeys)
+        // Every Moodle course in the feed, ignored ones too: which one an exam shows under is decided when listing.
+        let keys = Set(data.courses.compactMap(\.moodleKey)).union(data.events.compactMap(\.courseKey))
         guard !keys.isEmpty else { return }
         let url = Arazim.catalogURL(semesterStart: data.settings.semesterStart)
         do {
-            let (body, resp) = try await URLSession.shared.data(from: url)
+            let (body, resp) = try await MoodleFeed.session.data(from: url)
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
             let exams = try await Task.detached(priority: .utility) { try Arazim.exams(catalog: body, moodleKeys: keys) }.value
             // The semester changed meanwhile: these are the old one's (the queued refresh fetches the new one).
@@ -234,27 +242,41 @@ final class AppModel {
         connectTask?.cancel()
         data.settings.exportURL = link
         connectStatus = nil
+        feedError = nil
+    }
+
+    struct BookmarkProblem: Equatable {
+        var text: String
+        /// Installing the bookmark again fixes it (otherwise clicking it again might).
+        var reinstall: Bool
     }
 
     /// taudo://sync from the bookmarklet.
     func handle(_ url: URL) {
-        // Only accept data from this install's bookmark, for the configured Moodle site.
-        guard let p = MoodleConnect.payload(from: url), URL(string: p.base)?.host == moodleHost else { return }
-        guard p.key == data.settings.syncKey else {
-            Notifier.post(String(localized: "This TAUdo bookmark is out of date"),
-                          String(localized: "Install it again from Settings › Moodle › Install sync bookmark…"), id: "bookmark.stale")
-            return
+        guard url.scheme == "taudo", url.host == "sync" else { return }
+        // Only accept data from this install's bookmark, for the configured Moodle site. The page always says it's
+        // done, so a rejection is said here.
+        guard let p = MoodleConnect.payload(from: url) else {
+            return bookmarkFailed(String(localized: "TAUdo couldn't read what the bookmark sent"),
+                                  String(localized: "Reload the Moodle page and click the bookmark again."), reinstall: false)
         }
+        guard URL(string: p.base)?.host == moodleHost, p.key == data.settings.syncKey else {
+            return bookmarkFailed(String(localized: "This TAUdo bookmark is out of date"),
+                                  String(localized: "Install it again from Settings › Moodle › Install sync bookmark…"), reinstall: true)
+        }
+        bookmarkProblem = nil
         data.settings.moodleBaseURL = p.base
         data.moodleCourseNames.merge(p.courses ?? [:]) { _, new in new }
         data.autoLinkCourses(files: files)
-        data.lastStatusCheck = .now
+        // nil: the bookmark couldn't check (or, before version 4, doesn't), so nothing was learned about submissions.
+        let checked = p.submitted != nil
+        if checked { data.lastStatusCheck = .now }
         if let t = p.took { Self.log.notice("bookmark sync took \(t.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value) ms" }.joined(separator: ", "), privacy: .public)") }
         // Replace per course: a course whose block didn't answer this time keeps its last list.
         data.recordings.merge(p.validRecordings.filter { !$0.value.isEmpty }) { _, new in new }
-        if (p.v ?? 1) < 4 {
+        if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
             Notifier.post(String(localized: "Update your TAUdo bookmark"),
-                          String(localized: "The new bookmark tells which assignments you've submitted more reliably and finds each course's Panopto recordings. Install it again from Settings › Moodle."), id: "bookmark.old")
+                          String(localized: "The new bookmark checks your submissions more reliably. Install it again from Settings › Moodle."), id: "bookmark.old")
         }
         if let dl = p.download, dl.count > 0 {
             data.downloads.removeAll { $0.courseID == dl.courseID }
@@ -262,15 +284,42 @@ final class AppModel {
             watchDownloads()
         }
         if let s = p.exportURL, let link = MoodleConnect.exportLink(s, host: moodleHost) { setExportLink(link) }
-        // Submissions apply to the deadlines TAUdo has: fetch the feed first, so a first sync (or one with a new link)
-        // has them.
+        // Mark what's submitted right away, and again once the feed is fetched: a first sync (or one with a new link)
+        // brings the deadlines the report is about.
+        let ids = Set(p.submitted ?? [])
+        let marked = data.applySubmissions(ids)
+        push()
         Task {
             await refresh()
-            data.applySubmissions(Set(p.submitted ?? []))
+            let later = data.applySubmissions(ids)
             // Remember links for the events TAUdo has, dropping those of events that are gone.
-            let ids = Set(data.events.compactMap(\.moodleEventID).map(String.init))
-            data.moodleLinks = data.moodleLinks.merging(p.validLinks(host: moodleHost)) { _, new in new }.filter { ids.contains($0.key) }
+            let known = Set(data.events.compactMap(\.moodleEventID).map(String.init))
+            data.moodleLinks = data.moodleLinks.merging(p.validLinks(host: moodleHost)) { _, new in new }.filter { known.contains($0.key) }
             push()
+            // Before version 4 the bookmark doesn't check submissions; the update alert above says so.
+            if !checked && (p.v ?? 1) >= 4 {
+                bookmarkFailed(String(localized: "Couldn't check submissions on Moodle"),
+                               String(localized: "Reload the Moodle page and click the bookmark again."), reinstall: false)
+            } else if checked {
+                reportSubmissions(marked + later)
+            }
+        }
+    }
+
+    private func bookmarkFailed(_ title: String, _ body: String, reinstall: Bool) {
+        bookmarkProblem = BookmarkProblem(text: title + ". " + body, reinstall: reinstall)
+        Notifier.post(title, body, id: "bookmark.result")
+    }
+
+    /// What a bookmark click changed, so "nothing happened" can't be mistaken for a sync that didn't work.
+    private func reportSubmissions(_ marked: [Deadline]) {
+        guard data.settings.notifications else { return }
+        if marked.isEmpty {
+            Notifier.post(String(localized: "Checked Moodle: nothing new submitted"),
+                          String(localized: "An assignment counts once Moodle says Submitted for grading."), id: "bookmark.result")
+        } else {
+            Notifier.post(String(localized: "Marked as submitted"),
+                          marked.map { "• \($0.title) · \(courseName($0))" }.joined(separator: "\n"), id: "bookmark.result")
         }
     }
 
@@ -353,9 +402,10 @@ final class AppModel {
             // Read after the awaits above, so course indices match the courses as they are now.
             let deadlines = data.deadlines()
             let names = Dictionary(deadlines.map { ($0.id, self.courseName($0)) }, uniquingKeysWith: { a, _ in a })
+            let links = Dictionary(deadlines.map { ($0.id, self.data.moodleURL(for: $0.event)) }, uniquingKeysWith: { a, _ in a })
             await Notifier.reschedule(.init(deadlines: deadlines, courseName: { names[$0.id] ?? "" },
                                             leadMinutes: s.reminderMinutes, reminders: s.notifications && !calendarReminds,
-                                            digestHour: s.notifications ? s.digestHour : nil))
+                                            digestHour: s.notifications ? s.digestHour : nil, link: { links[$0.id] ?? nil }))
         }
     }
 
@@ -415,7 +465,7 @@ final class AppModel {
             if !e.isAllDay { title += " · " + AllDay.time(moment, day: day) }
             let alarms = d.map { $0.isDone ? [] : AllDay.alarms(leadMinutes: s.reminderMinutes, due: e.due, day: day) } ?? []
             return .init(uid: e.uid, title: title, start: day, end: day,
-                         isAllDay: true, notes: e.description, url: e.url.flatMap(URL.init(string:)), alarms: alarms)
+                         isAllDay: true, notes: e.description, url: data.moodleURL(for: e), alarms: alarms)
         }
     }
 
@@ -456,6 +506,25 @@ final class AppModel {
     }
 
     var next: Deadline? { open.first { $0.due >= now } }
+
+    /// Moodle deadlines of the last week that passed since the bookmark last checked submissions and aren't ticked:
+    /// whether they were handed in is known only once the bookmark is clicked again.
+    var uncheckedSubmissions: [Deadline] {
+        let since = max(data.lastStatusCheck ?? .distantPast, now.addingTimeInterval(-7 * 86400))
+        return deadlines.filter { !$0.isDone && !$0.isExtra && !$0.isExam && $0.due < now && $0.due > since }
+    }
+
+    /// "Submissions checked 2 days ago": when the bookmark last told TAUdo what you've handed in.
+    var submissionsStatus: String {
+        data.lastStatusCheck.map { String(localized: "Submissions checked \($0.relative(to: now))") }
+            ?? String(localized: "Submissions never checked")
+    }
+
+    /// Your Moodle's dashboard, to click the bookmark on.
+    func openMoodle() {
+        let base = data.settings.moodleBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if let url = URL(string: base + "/my/") { NSWorkspace.shared.open(url) }
+    }
 
     /// Ticked deadlines that are still current (due within the last week or later), so a tick can be undone.
     var completed: [Deadline] {

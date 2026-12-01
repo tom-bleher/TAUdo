@@ -51,15 +51,16 @@ A macOS menu bar companion for Tel Aviv University students. It shows your Moodl
 | What | How | Needs |
 |---|---|---|
 | Deadlines | Moodle's iCal export (`calendar/export_execute.php`), fetched hourly, on wake, and when you open the panel | Only the link |
-| Submitted assignments | Assignments due from two weeks ago on that are no longer on Moodle's to-do list (`core_calendar_get_action_events_by_timesort`) are checked on their own page: only `Submitted for grading` counts | A click on the bookmark while logged in |
+| Submitted assignments | Assignments no longer on Moodle's to-do list (`core_calendar_get_action_events_by_timesort`) are checked on their own page: only `Submitted for grading` counts, or, in a group assignment every member must submit, a group draft that no longer lists you. It looks back two weeks before the browser's last complete check (three months on the first click, four at most). Quizzes aren't marked: a quiz page lists abandoned and never-submitted attempts like finished ones, and the attempts API isn't open to the browser | A click on the bookmark while logged in, after you hand something in |
 | Lecture recordings | Each enrolled course's Panopto block (`block_panopto_get_content`), asked for its recordings. Cubes open them in Panopto by session number (`הרצאה 5`, `תרגול 07`, `07 - …`); the rest are listed on the course | A click on the bookmark while logged in |
 | Course files | Moodle's *Download course content* zip if the course allows it. Otherwise `core_courseformat_get_state`, which gives files as `mod/resource/view.php?redirect=1` and folders as `download_folder.php` zips, plus files linked in section text | A click on the bookmark on the course page |
 
 Some details:
-- Homework deadlines are matched to cubes by course and number (`תרגיל בית 3`, `הגשת שיעורי בית 3`, `HW 3`, `Problem Set 3`, …).
+- Homework deadlines are matched to cubes by course and number (`תרגיל בית 3`, `הגשת שיעורי בית 3`, `HW 3`, `Problem Set 3`, …). Handing in any deadline of a number (e.g. the regular box or a late one) fills its cube.
+- The iCal export has no submission status, so the footer shows both when deadlines last synced and when the bookmark last checked submissions. Once a deadline passes after that check, the panel asks you to click the bookmark. If a check fails, TAUdo says so and changes nothing.
 - Moodle courses are linked to your courses by name, or by the TAU course code if it appears in the course's files.
-- Moodle's export only looks back a few days, so TAUdo keeps this semester's past events.
-- Moodle's export has no links. The bookmark also sends each event's activity page from Moodle's calendar (`core_calendar_get_calendar_monthly_view`), so *Open in Moodle* on a deadline or homework cube goes there; before that, it opens Moodle's calendar on the due date.
+- Moodle's export only looks back a few days, so TAUdo keeps this semester's past events. A past event that's missing from the part of the past the export still covers was deleted or replaced (e.g. by an extension), so TAUdo drops it.
+- Moodle's export has no links. The bookmark also sends each event's activity page from Moodle's calendar (`core_calendar_get_calendar_monthly_view`), so *Open in Moodle* on a deadline or homework cube, a reminder and a calendar event go there; before that, it opens Moodle's calendar on the due date.
 - An assignment also leaves the to-do list when its completion condition (e.g. viewing it) is met, hence the check on its page. Untick a deadline to override; TAUdo never re-applies the same report.
 - TAU Moodle opens in guest mode, and guests get a session too. The bookmark only runs on pages with a logout link, and TAUdo ignores guest export links (`userid=1`).
 

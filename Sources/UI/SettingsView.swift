@@ -154,7 +154,7 @@ struct MoodleSettings: View {
             Row("Sync Bookmark") {
                 HStack(alignment: .firstTextBaseline) {
                     Button("Install sync bookmark…") { MoodleConnect.openBookmarkletPage(key: s.syncKey, base: s.moodleBaseURL) }
-                    if let t = model.data.lastStatusCheck { Note(Text("Last used \(t.relative())")) }
+                    if let t = model.data.lastStatusCheck { Note(Text("Submissions checked \(t.relative(to: model.now))")) }
                 }
                 Note("Click the bookmark on Moodle to mark the assignments you've submitted and find each course's Panopto recordings. On a course page it also downloads the course's files.")
             }
@@ -177,7 +177,7 @@ struct MoodleSettings: View {
         if let c = model.connectStatus { StatusLine(color: .blue, text: Text(c)) }
         else if let e = model.feedError { StatusLine(color: .orange, text: Text(e)) }
         else if model.data.settings.exportURL.isEmpty { StatusLine(color: .gray, text: Text("Not connected")) }
-        else if let t = model.data.lastSync { StatusLine(color: .green, text: Text("Connected") + Text(verbatim: " · ") + Text("Synced \(t.relative())").foregroundStyle(.secondary)) }
+        else if let t = model.data.lastSync { StatusLine(color: .green, text: Text("Connected") + Text(verbatim: " · ") + Text("Synced \(t.relative(to: model.now))").foregroundStyle(.secondary)) }
         else { StatusLine(color: .gray, text: Text("Not synced yet")) }
     }
 

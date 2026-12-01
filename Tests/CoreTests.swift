@@ -249,6 +249,7 @@ final class ConnectTests: XCTestCase {
         let code = try XCTUnwrap(MoodleConnect.bookmarkletURL(key: "k", base: "https://moodle.tau.ac.il/").dropFirst("javascript:".count).removingPercentEncoding)
         XCTAssertTrue(code.contains(#"if (location.origin !== "https:\/\/moodle.tau.ac.il")"#), "only runs on your Moodle")
         XCTAssertNil(code.range(of: #"__[A-Z0-9]+__"#, options: .regularExpression), "every placeholder is filled in")
+        XCTAssertTrue(code.contains("{v: \(MoodleConnect.bookmarkVersion), "))
         let ctx = try XCTUnwrap(JSContext())
         var error: String?
         ctx.exceptionHandler = { _, e in error = e?.toString() }

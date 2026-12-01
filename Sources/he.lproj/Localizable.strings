@@ -73,7 +73,6 @@
 "Quit TAUdo" = "יציאה מ־TAUdo";
 "Rec" = "תרג׳";
 "Recitation" = "תרגול";
-"Refresh from Moodle" = "רענון מ־Moodle";
 "Refresh now" = "רענון עכשיו";
 "Revisit" = "לחזור אליו";
 "Row" = "שורה";
@@ -144,7 +143,6 @@
 "Later" = "בהמשך";
 "Notifications" = "התראות";
 "These dates set where the class marker is in each course." = "לפי התאריכים האלה נקבע איפה הכיתה נמצאת בכל קורס.";
-"Last used %@" = "שימוש אחרון %@";
 "Click the bookmark on Moodle to mark the assignments you've submitted and find each course's Panopto recordings. On a course page it also downloads the course's files." = "לחיצה על הסימנייה ב־Moodle מסמנת את המטלות שהגשתם ומוצאת את ההקלטות של כל קורס ב־Panopto. בדף של קורס היא גם מורידה את קובצי הקורס.";
 "1 week" = "שבוע";
 "2 days" = "יומיים";
@@ -241,7 +239,6 @@
 "Watch “%@” in Panopto" = "צפייה ב״%@״ ב־Panopto";
 "⌘-click: watch in Panopto" = "⌘-לחיצה: צפייה ב־Panopto";
 "Update your TAUdo bookmark" = "כדאי לעדכן את סימניית TAUdo";
-"The new bookmark tells which assignments you've submitted more reliably and finds each course's Panopto recordings. Install it again from Settings › Moodle." = "הסימנייה החדשה מזהה בצורה אמינה יותר אילו מטלות הגשתם, ומוצאת את ההקלטות של כל קורס ב־Panopto. התקינו אותה מחדש בהגדרות › Moodle.";
 
 /* Sync bookmark badge */
 "Gathering from Moodle…" = "אוסף נתונים מ־Moodle…";
@@ -261,3 +258,21 @@
 "Open TAUdo Window" = "פתיחת חלון TAUdo";
 "TAUdo couldn't open your saved data, so changes aren't saved until you restart it. The file is at %@." = "‏TAUdo לא הצליח לפתוח את הנתונים השמורים, ולכן שינויים לא יישמרו עד שתפעילו אותו מחדש. הקובץ נמצא ב־%@.";
 "The calendar TAUdo writes to isn't available. Choose one in Settings › Calendar." = "היומן ש־TAUdo כותב אליו לא זמין. בחרו יומן בהגדרות › יומן.";
+"Deadlines synced %@" = "מועדי ההגשה סונכרנו %@";
+"Submissions checked %@" = "ההגשות נבדקו %@";
+"Submissions never checked" = "ההגשות עוד לא נבדקו";
+"Submissions update when you click the TAUdo bookmark on Moodle." = "ההגשות מתעדכנות כשלוחצים על סימניית TAUdo ב־Moodle.";
+"Refresh deadlines from Moodle. Submissions update when you click the TAUdo bookmark on Moodle." = "רענון מועדי ההגשה מ־Moodle. ההגשות מתעדכנות כשלוחצים על סימניית TAUdo ב־Moodle.";
+"Reconnect" = "חיבור מחדש";
+"Open Moodle" = "פתיחת Moodle";
+"Submitted something? Click the TAUdo bookmark on Moodle to mark it here." = "הגשתם משהו? לחצו על סימניית TAUdo ב־Moodle כדי לסמן אותו כאן.";
+"Sync bookmark" = "סימניית סנכרון";
+"Moodle's calendar doesn't say what you've submitted. Click the bookmark on Moodle after you hand something in, and TAUdo marks it." = "היומן של Moodle לא מראה מה הגשתם. אחרי שאתם מגישים משהו, לחצו על הסימנייה ב־Moodle ו־TAUdo יסמן אותו.";
+"TAUdo couldn't read what the bookmark sent" = "‏TAUdo לא הצליח לקרוא את מה שהסימנייה שלחה";
+"Reload the Moodle page and click the bookmark again." = "טענו מחדש את הדף ב־Moodle ולחצו שוב על הסימנייה.";
+"Couldn't check submissions on Moodle" = "לא ניתן היה לבדוק את ההגשות ב־Moodle";
+"Checked Moodle: nothing new submitted" = "נבדק ב־Moodle: אין הגשות חדשות";
+"An assignment counts once Moodle says Submitted for grading." = "מטלה נחשבת מוגשת כש־Moodle מציג ״הוגש למתן ציון״.";
+"Marked as submitted" = "סומנו כמוגשים";
+"The new bookmark checks your submissions more reliably. Install it again from Settings › Moodle." = "הסימנייה החדשה בודקת את ההגשות שלכם בצורה אמינה יותר. התקינו אותה מחדש בהגדרות › Moodle.";
+"Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";

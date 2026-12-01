@@ -42,9 +42,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// "Mark done" on a reminder.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
         // Clicking a "saved files" alert opens the folder.
-        if let path = response.notification.request.content.userInfo["open"] as? String {
+        if let path = info["open"] as? String {
             await MainActor.run { _ = NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+            return
+        }
+        // Clicking a reminder opens the deadline on Moodle.
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let link = (info[Notifier.linkKey] as? String).flatMap(URL.init(string:)) {
+            await MainActor.run { _ = NSWorkspace.shared.open(link) }
             return
         }
         guard response.actionIdentifier == Notifier.doneAction,
