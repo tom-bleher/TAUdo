@@ -766,3 +766,13 @@ final class RecordingTests: XCTestCase {
         XCTAssertFalse(Recordings.valid(rec("x", "panopto.eu.evil.com")))
     }
 }
+
+final class LangTests: XCTestCase {
+    func testJoinedFollowsFirstPiece() {
+        XCTAssertEqual(Lang.isRightToLeft("0366 - אלגברה"), true)
+        XCTAssertEqual(Lang.isRightToLeft("Physics 1"), false)
+        XCTAssertNil(Lang.isRightToLeft("23:59"))
+        XCTAssert(Lang.joined("אלגברה לינארית", "13 Dec at 23:59").hasPrefix("\u{200F}"))
+        XCTAssert(Lang.joined("Linear Algebra", "13 Dec at 23:59").hasPrefix("\u{200E}"))
+    }
+}

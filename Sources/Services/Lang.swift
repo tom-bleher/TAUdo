@@ -28,10 +28,17 @@ enum Lang {
         relaunch()
     }
 
-    /// Joins short pieces of text with " · ", keeping each piece intact and the pieces in the UI's reading order
-    /// when Hebrew and Latin text are mixed (a Hebrew course name next to an English date, say).
+    /// Joins short pieces of text with " · ", keeping each piece intact. The pieces read in the first piece's
+    /// direction, so a Hebrew course name leads from the right even in the English UI; text with no letters
+    /// follows the UI.
     static func joined(_ parts: String...) -> String {
-        (isHebrew ? "\u{200F}" : "\u{200E}") + parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")
+        let rtl = parts.first.flatMap(isRightToLeft) ?? isHebrew
+        return (rtl ? "\u{200F}" : "\u{200E}") + parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · ")
+    }
+
+    /// The direction of the first letter in `s` (Hebrew/Arabic or not), or nil if it has none.
+    static func isRightToLeft(_ s: String) -> Bool? {
+        s.unicodeScalars.first { $0.properties.isAlphabetic }.map { (0x0590...0x08FF).contains($0.value) || (0xFB1D...0xFEFF).contains($0.value) }
     }
 
     /// Keeps text that reads left to right (a signed number like "+3") in its order inside Hebrew text, where it
