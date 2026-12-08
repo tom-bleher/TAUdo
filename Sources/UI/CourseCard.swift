@@ -25,6 +25,7 @@ struct CourseCard: View {
         let (done, total) = Pacing.completion(course)
         let recordings = model.data.recordings(for: course)
         let byCube = Recordings.byCube(recordings)
+        let moodle = model.data.moodleItems(for: course)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(Palette.course(ci)).frame(width: 8, height: 8)
@@ -59,10 +60,10 @@ struct CourseCard: View {
                         }
                     }
                 }
-                if let folder = model.data.folder(for: course) { Button("Open course folder") { NSWorkspace.shared.open(folder) } }
+                if let u = model.data.moodleCourseURL(course) { Button("Open course in Moodle") { NSWorkspace.shared.open(u) } }
             }
             VStack(alignment: .leading, spacing: 5) {
-                ForEach(course.tracks.indices, id: \.self) { ti in row(course, ti, recordings: byCube) }
+                ForEach(course.tracks.indices, id: \.self) { ti in row(course, ti, recordings: byCube, moodle: moodle) }
             }
         }
         .padding(cardPadding)
@@ -91,7 +92,7 @@ struct CourseCard: View {
         t.kind == .homework ? model.data.homeworkLinks(course: ci) : [:]
     }
 
-    private func row(_ course: Course, _ ti: Int, recordings: [TrackKind: [Int: [Recording]]]) -> some View {
+    private func row(_ course: Course, _ ti: Int, recordings: [TrackKind: [Int: [Recording]]], moodle: CubeItems) -> some View {
         let t = course.tracks[ti]
         let links = links(course, t)
         let classPos = Pacing.classPosition(t, links: links, settings: model.data.settings, now: model.now)
@@ -105,7 +106,8 @@ struct CourseCard: View {
                 ForEach(lines, id: \.lowerBound) { line in
                     HStack(spacing: gap) {
                         ForEach(line, id: \.self) { i in
-                            cell(t, ti, i, classPos: classPos, link: links[i], recordings: recordings[t.kind]?[i + 1] ?? [])
+                            cell(t, ti, i, classPos: classPos, link: links[i], recordings: recordings[t.kind]?[i + 1] ?? [],
+                                 moodle: moodle.items(t.kind, i + 1))
                             // The class marker sits in the gap after the last session the class has held.
                             // It takes no space (negative padding cancels the extra gap), so columns stay aligned.
                             if i == classPos - 1 && classPos < t.count {
@@ -121,9 +123,12 @@ struct CourseCard: View {
         }
     }
 
-    private func cell(_ t: Track, _ ti: Int, _ i: Int, classPos: Int, link: MoodleEvent?, recordings: [Recording]) -> some View {
+    private func cell(_ t: Track, _ ti: Int, _ i: Int, classPos: Int, link: MoodleEvent?, recordings: [Recording], moodle: [MoodleItem]) -> some View {
         let state = t.cells[i]
-        let files = model.files[model.data.courses[ci].id]?.urls(t.kind, i + 1) ?? []
+        // What the cube opens on Moodle: its items, else its deadline's page, else the course page.
+        let pages: [(item: MoodleItem, url: URL)] = moodle.prefix(5).compactMap { i in model.data.moodleURL(i).map { (i, $0) } }
+        let fallback = link.flatMap(model.data.moodleURL(for:)) ?? model.data.moodleCourseURL(model.data.courses[ci])
+        let first = pages.first?.url
         let open = state == .empty || state == .todo
         let now = model.now
         let overdue = open && (link.map { $0.due < now } ?? false)
@@ -132,8 +137,8 @@ struct CourseCard: View {
         var tip = "\(t.name) \(i + 1): \(state.label)"
         if let link { tip += "\n" + String(localized: "Due \(link.due.medium())") }
         if i < classPos { tip += "\n" + String(localized: "The class has covered this") }
-        if !recordings.isEmpty { tip += "\n" + String(localized: "⌘-click: watch in Panopto") }
-        else if let f = files.first { tip += "\n" + String(localized: "⌘-click: open \(f.lastPathComponent)") }
+        if first == nil && !recordings.isEmpty { tip += "\n" + String(localized: "⌘-click: watch in Panopto") }
+        else if first ?? fallback != nil { tip += "\n" + String(localized: "⌘-click: open in Moodle") }
         return Cube(number: i + 1, state: state, stroke: stroke, size: cube)
             .help(tip)
             .accessibilityElement()
@@ -142,28 +147,33 @@ struct CourseCard: View {
             .accessibilityAction { model.cycle(ci, ti, i) }
             .onTapGesture {
                 let mods = NSEvent.modifierFlags
-                if mods.contains(.command), let r = recordings.first { NSWorkspace.shared.open(r.url) }
-                else if mods.contains(.command), let f = files.first { NSWorkspace.shared.open(f) }
+                if mods.contains(.command), let u = first ?? recordings.first?.url ?? fallback { NSWorkspace.shared.open(u) }
                 else if mods.contains(.option) { model.setClassPosition(ci, ti, to: i + 1) }
                 else { model.cycle(ci, ti, i) }
             }
             .contextMenu {
+                // Where you submit, then the sheet and its solution. Two submission boxes (e.g. per group): name them apart.
+                let submissions = moodle.filter(\.isSubmission).count
+                ForEach(pages, id: \.url) { p in
+                    Button { NSWorkspace.shared.open(p.url) } label: {
+                        p.item.isSubmission && submissions == 1 ? Text("Submit in Moodle")
+                            : p.item.isSubmission ? Text("Submit “\(Lang.isolated(p.item.name))” in Moodle")
+                            : Text("Open “\(Lang.isolated(p.item.name))” in Moodle")
+                    }
+                }
+                if pages.isEmpty, let u = fallback { Button("Open in Moodle") { NSWorkspace.shared.open(u) } }
                 // Two recordings for one session (e.g. two parts): name them apart.
                 ForEach(recordings, id: \.url) { r in
                     Button { NSWorkspace.shared.open(r.url) } label: {
                         recordings.count > 1 ? Text("Watch “\(Lang.isolated(r.name))” in Panopto") : Text("Watch in Panopto")
                     }
                 }
-                ForEach(files.prefix(4), id: \.self) { f in
-                    Button(String(localized: "Open \((files.count > 1 ? f.deletingLastPathComponent().lastPathComponent + "/" : "") + f.lastPathComponent)")) { NSWorkspace.shared.open(f) }
-                }
-                if !files.isEmpty || !recordings.isEmpty { Divider() }
+                if !recordings.isEmpty || first ?? fallback != nil { Divider() }
                 ForEach(CellState.allCases, id: \.self) { s in
                     Button(s.label) { model.set(ci, ti, i, s) }
                 }
                 Divider()
                 Button("The class is here") { model.setClassPosition(ci, ti, to: i + 1) }
-                if let u = link.flatMap(model.data.moodleURL(for:)) { Button("Open in Moodle") { NSWorkspace.shared.open(u) } }
             }
     }
 }

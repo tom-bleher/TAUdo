@@ -20,7 +20,7 @@ final class AppModel {
     var calendarChoices: [CalendarSync.Choice] = []
     /// Set while waiting for the export link to be copied in the browser.
     var connectStatus: String?
-    /// Files behind each course's cubes (pset folders, recitation notes), by course id.
+    /// What each course's folder tells (its TAU course codes), by course id.
     var files: [UUID: CourseFiles] = [:]
     /// Set if the saved state couldn't be read at launch.
     var loadError: String?
@@ -267,6 +267,8 @@ final class AppModel {
         bookmarkProblem = nil
         data.settings.moodleBaseURL = p.base
         data.moodleCourseNames.merge(p.courses ?? [:]) { _, new in new }
+        // Per course: one whose page didn't load this time keeps its last one.
+        data.moodlePages.merge(p.validPages) { _, new in new }
         data.autoLinkCourses(files: files)
         // nil: the bookmark couldn't check (or, before version 4, doesn't), so nothing was learned about submissions.
         let checked = p.submitted != nil
@@ -276,7 +278,7 @@ final class AppModel {
         data.recordings.merge(p.validRecordings.filter { !$0.value.isEmpty }) { _, new in new }
         if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
             Notifier.post(String(localized: "Update your TAUdo bookmark"),
-                          String(localized: "The new bookmark checks your submissions more reliably. Install it again from Settings › Moodle."), id: "bookmark.old")
+                          String(localized: "The new bookmark opens homework and recitations on their own Moodle pages. Install it again from Settings › Moodle."), id: "bookmark.old")
         }
         if let dl = p.download, dl.count > 0 {
             data.downloads.removeAll { $0.courseID == dl.courseID }

@@ -1,70 +1,22 @@
 import Foundation
 
-/// Finds the files behind each cube in a course folder, e.g.
-/// `psets/pset7` → Homework 7, `recitations/rec3.pdf` → Recitation 3.
-/// Recordings aren't looked for here: cubes open them on Panopto (see Recordings).
+/// What a course folder tells about its course: the TAU course codes (like 0366110001) in its file names,
+/// for linking Moodle courses.
 struct CourseFiles: Sendable, Equatable {
-    var items: [TrackKind: [Int: [URL]]] = [:]
-    /// Long digit runs in file names (TAU course codes like 0366110001), for linking Moodle courses.
     var codes: Set<String> = []
 
-    func urls(_ kind: TrackKind, _ number: Int) -> [URL] { items[kind]?[number] ?? [] }
-
-    private static let skip: Set<String> = ["_to_delete", "build", "node_modules", "scripts", "textbooks", "transcriptions", "boards", "work", "info"]
-
-    /// Which row a path belongs to, from its folder names.
-    static func kind(_ components: [String]) -> TrackKind? {
-        for c in components.dropLast().reversed() {
-            let c = c.lowercased()
-            if c.hasPrefix("pset") || c.hasPrefix("hw") || c.hasPrefix("homework") || c.hasPrefix("תרגילי") { return .homework }
-            if c.hasPrefix("recitation") || c.hasPrefix("tutorial") || c.hasPrefix("תרגול") { return .recitation }
-        }
-        return nil
-    }
-
-    /// The item number in a name: the first 1–2 digit run that isn't part of a longer number ("01 - 0366110001 - …" → 1).
-    static func number(_ name: String) -> Int? {
-        guard let r = name.range(of: #"(?<!\d)\d{1,2}(?!\d)"#, options: .regularExpression), let n = Int(name[r]), n > 0 else { return nil }
-        return n
-    }
+    private static let skip: Set<String> = ["_to_delete", "build", "node_modules"]
 
     static func scan(_ root: URL, maxFiles: Int = 20_000) -> CourseFiles {
         var out = CourseFiles()
         guard let en = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey],
                                                       options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return out }
-        var seen = 0
-        // Path components of the course folder as the enumerator spells it (it may resolve a symlink in `root`,
-        // e.g. /var → /private/var): the first item it returns is a direct child.
-        var rootDepth: Int?
-        /// Homework folders found so far (paths relative to the course folder).
-        var homework: [String] = []
-        for case let url as URL in en {
-            seen += 1
-            if seen > maxFiles { break }
-            let depth = rootDepth ?? url.deletingLastPathComponent().pathComponents.count
-            rootDepth = depth
-            let rel = Array(url.pathComponents.dropFirst(depth))
+        for (seen, item) in en.enumerated() {
+            guard seen < maxFiles, let url = item as? URL else { break }
             let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            if isDir && (skip.contains(url.lastPathComponent.lowercased()) || rel.count >= 4) { en.skipDescendants(); continue }
-            let name = url.deletingPathExtension().lastPathComponent
-            for r in name.matches(of: #/\d{8,}/#) { out.codes.insert(String(r.output)) }
-            guard let kind = kind(rel), let n = number(name) else { continue }
-            let ext = url.pathExtension.lowercased()
-            switch kind {
-            // A homework item is its pset folder (statement, your .lyx and solution PDF live inside). What's inside
-            // belongs to it: psets/pset1/q2 isn't homework 2.
-            case .homework:
-                let path = rel.joined(separator: "/")
-                guard isDir, rel.count >= 2, !homework.contains(where: { path.hasPrefix($0 + "/") }) else { continue }
-                homework.append(path)
-            case .recitation:
-                guard !isDir, ext == "pdf" else { continue }
-            case .lecture, .other:
-                continue
-            }
-            out.items[kind, default: [:]][n, default: []].append(url)
+            if isDir && (en.level >= 4 || skip.contains(url.lastPathComponent.lowercased())) { en.skipDescendants(); continue }
+            for r in url.deletingPathExtension().lastPathComponent.matches(of: #/\d{8,}/#) { out.codes.insert(String(r.output)) }
         }
-        for (k, byNum) in out.items { for (n, urls) in byNum { out.items[k]![n] = urls.sorted { $0.path < $1.path } } }
         return out
     }
 }

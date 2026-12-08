@@ -18,6 +18,8 @@ enum MoodleConnect {
         var links: [String: String]?
         /// Course shortname → full name, from Moodle's calendar.
         var courses: [String: String]?
+        /// Course shortname → its course page and items (bookmark version 7 and up).
+        var pages: [String: Lossy<MoodleCoursePage>]?
         /// Set when the bookmark was clicked on a course page and you chose to download its files.
         var download: Download?
         /// Course shortname → its Panopto recordings as [name, viewer URL]. Only courses whose Panopto block answered.
@@ -42,6 +44,17 @@ enum MoodleConnect {
             }
         }
 
+        /// The course pages, keeping items whose module type can be part of a URL path.
+        var validPages: [String: MoodleCoursePage] {
+            (pages ?? [:]).compactMapValues(\.value).filter { $0.value.id > 0 }.mapValues { page in
+                var page = page
+                page.items = page.items.prefix(300).filter { i in
+                    i.id > 0 && !i.name.isEmpty && !i.module.isEmpty && i.module.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_") }
+                }
+                return page
+            }
+        }
+
         /// The recordings that are Panopto viewer links, by course.
         var validRecordings: [String: [Recording]] {
             (recordings ?? [:]).mapValues { list in
@@ -55,8 +68,14 @@ enum MoodleConnect {
 
     }
 
+    /// A part of the payload that decodes to nil instead of failing, so one bad course page can't lose the whole sync.
+    struct Lossy<T: Decodable>: Decodable {
+        var value: T?
+        init(from d: Decoder) { value = try? T(from: d) }
+    }
+
     /// The version of the bookmark this TAUdo makes; older ones are asked to be installed again.
-    static let bookmarkVersion = 6
+    static let bookmarkVersion = 7
 
     /// A usable export link for `host`, or nil (wrong site, not an export link, or the guest account).
     static func exportLink(_ s: String, host: String) -> String? {
@@ -189,13 +208,48 @@ enum MoodleConnect {
           if (items.length) recordings[c.shortname] = items;
         } catch (e) {} finally { clearTimeout(t); }
       };
+      // Each course page's items, so a cube or deadline opens its own page (e.g. where you submit).
+      // Moodle stops a batch at its first error (a course whose format lacks this call): go on after it.
+      const pages = {};
+      const coursePages = async list => {
+        const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+        try {
+          let rest = list;
+          while (rest.length) {
+            const res = await ajax(rest.map(c => ["core_courseformat_get_state", {courseid: c.id}]), ctl.signal);
+            res.forEach((r, i) => {
+              if (!r || r.error) return;
+              const items = [];
+              for (const cm of JSON.parse(r.data).cm || []) {
+                if (!cm.uservisible || !cm.url) continue;
+                const name = (new DOMParser().parseFromString(String(cm.name || ""), "text/html").documentElement.textContent || "").trim();
+                const id = Number(cm.id);
+                if (name && id > 0) items.push({id, module: cm.module, name});
+              }
+              pages[rest[i].shortname] = {id: rest[i].id, items: items.slice(0, 300)};
+            });
+            const bad = res.findIndex(r => !r || r.error);
+            if (bad < 0) break;
+            rest = rest.slice(bad + 1);
+          }
+        } catch (e) {} finally { clearTimeout(t); }
+      };
+      // The courses with events in Moodle's calendar (the ones TAUdo can track): only their pages are read, so archive
+      // and training courses don't slow the click. null when the calendar didn't load: then every course's.
+      let calendarCourses;
+      const calendarCourseIDs = new Promise(ok => { calendarCourses = ok; });
       const panopto = async () => {
         try {
           const [en] = await ajax([["core_course_get_enrolled_courses_by_timeline_classification", {classification: "inprogress", limit: 0, offset: 0, sort: "fullname"}]]);
           const list = en && !en.error && en.data && en.data.courses ? en.data.courses : [];
           list.forEach(c => { if (c.shortname) courses[c.shortname] = c.fullname || c.shortname; });
           const todo = list.filter(c => c.id && c.shortname).slice(0, 20);
-          await Promise.race([Promise.all(todo.map(panoptoCourse)), new Promise(ok => setTimeout(ok, 10000))]);
+          const pagesFor = async () => {
+            const ids = await calendarCourseIDs;
+            return coursePages(list.filter(c => c.id && c.shortname && (!ids || ids.has(c.id))));
+          };
+          await Promise.all([Promise.race([Promise.all(todo.map(panoptoCourse)), new Promise(ok => setTimeout(ok, 10000))]),
+                             timed("pages", pagesFor())]);
         } catch (e) {}
       };
       // Which assignments are submitted. An assignment leaves Moodle's to-do list once it's submitted, but also once its
@@ -239,6 +293,7 @@ enum MoodleConnect {
               events.push(e);
             }
           }
+          if (views.some(v => v && !v.error)) calendarCourses(new Set(events.map(e => (e.course && e.course.id) || e.courseid).filter(Boolean)));
           // Moodle stops a batch at its first error: a missing month only means fewer deadlines to check.
           if (!pending || !views.some(v => v && !v.error)) return;
           const pendingIDs = new Set(pending.evs.map(e => e.id));
@@ -279,7 +334,7 @@ enum MoodleConnect {
           // Next time, start from here (or from where a cut-off list ended), unless a month or a page didn't load.
           if (!failed && views.length === months.length && views.every(v => v && !v.error))
             localStorage.setItem("taudo.checked", String(Math.min(nowS, until)));
-        } catch (e) {}
+        } catch (e) {} finally { calendarCourses(null); }
       };
       // The calendar link. Moodle's export form needs only the session key and its form marker, so post it directly;
       // fall back to reading the form first if that didn't give a link.
@@ -381,10 +436,13 @@ enum MoodleConnect {
         took.download = Math.round(performance.now() - t0);
       }
       ui.done(download ? __SENT__.replace("{n}", download.count) : submitted === null ? __NOCHECK__ : __DONE__);
-      const payload = {v: __VERSION__, key: "__KEY__", base, exportURL, submitted, links, courses, download, recordings, took};
-      // TAUdo takes up to 200 kB: past that, leave out the longest recording lists (TAUdo keeps each course's last one).
+      const payload = {v: __VERSION__, key: "__KEY__", base, exportURL, submitted, links, courses, pages, download, recordings, took};
+      // TAUdo takes up to 200 kB: past that, leave out the longest recording lists, then the biggest course pages
+      // (TAUdo keeps each course's last ones).
       const big = Object.keys(recordings).sort((a, b) => recordings[b].length - recordings[a].length);
       while (big.length && new Blob([JSON.stringify(payload)]).size > 190000) delete recordings[big.shift()];
+      const bigPages = Object.keys(pages).sort((a, b) => pages[b].items.length - pages[a].items.length);
+      while (bigPages.length && new Blob([JSON.stringify(payload)]).size > 190000) delete pages[bigPages.shift()];
       location.href = "taudo://sync?d=" + encodeURIComponent(JSON.stringify(payload));
     })();
     """#

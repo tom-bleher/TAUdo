@@ -258,15 +258,147 @@ final class ConnectTests: XCTestCase {
     }
 }
 
-final class CourseFilesTests: XCTestCase {
-    func testNumbers() {
-        XCTAssertEqual(CourseFiles.number("שיעור 03"), 3)
-        XCTAssertEqual(CourseFiles.number("01 - 0366110001 - Calculus 1a for Physics"), 1)
-        XCTAssertEqual(CourseFiles.number("pset10"), 10)
-        XCTAssertEqual(CourseFiles.number("rec3"), 3)
-        XCTAssertNil(CourseFiles.number("LinAlg"))
+final class MoodleItemTests: XCTestCase {
+    private func place(_ n: String) -> String? {
+        MoodleItems.place(n).map { k, p in
+            switch p {
+            case .number(let n): "\(k.rawValue) \(n)"
+            case .week(let w): "\(k.rawValue) week \(w)"
+            case .date: "\(k.rawValue) dated"
+            case .row: "\(k.rawValue) row"
+            }
+        }
     }
 
+    /// Names from TAU course pages.
+    func testPlaces() {
+        XCTAssertEqual(place("הגשת שיעורי בית 7"), "homework 7")
+        XCTAssertEqual(place("פתרון שיעורי בית 2"), "homework 2")
+        XCTAssertEqual(place("שיעורי בית 6 (שאלות סיכום על מרחבים: 1,2)"), "homework 6")
+        XCTAssertEqual(place("תרגיל בית 1 - קבוצות 2 & 3"), "homework 1")
+        XCTAssertEqual(place("סקיצת פתרון תרגיל 5"), "homework 5")
+        XCTAssertEqual(place("תרגיל בית 3 - להגשה עד 12.11.26"), "homework 3", "a due date doesn't hide the number")
+        XCTAssertEqual(place("תרגול 3"), "recitation 3", "תרגול is a recitation, תרגיל homework")
+        XCTAssertEqual(place("תירגול 4"), "recitation 4")
+        XCTAssertEqual(place("רשימות תרגול 4 מהזום"), "recitation 4")
+        XCTAssertEqual(place("Tutorial 4A - find the bugs"), "recitation 4")
+        XCTAssertEqual(place("הרצאה 12"), "lecture 12")
+        XCTAssertEqual(place("שבוע 3 - תרגול 1"), "recitation week 3", "the week's first recitation isn't recitation 1")
+        XCTAssertEqual(place("רשימות שבוע 2"), "lecture week 2")
+        XCTAssertEqual(place("רשימות לשבוע 3"), "lecture week 3")
+        XCTAssertEqual(place("הקלטת שיעור 20.10.26"), "lecture dated")
+        XCTAssertEqual(place("אלגברה לינארית לפיסיקאים - רשימות מתעדכנות"), "lecture row")
+        XCTAssertEqual(place("סיכומי הרצאות משנים קודמות"), "lecture row")
+        XCTAssertEqual(place("רשימות"), "lecture row")
+        XCTAssertEqual(place("רשימות תרגול"), "recitation row")
+        XCTAssertNil(place("חשבון דיפרנציאלי ואינטגרלי 1א"))
+        XCTAssertNil(place("Safety Tutorial – Noise 2026-2027"))
+        XCTAssertNil(place("תיבת הגשה לבוחן בשדות"))
+        XCTAssertNil(place("עקרון הפעולה המינימלית -- הרצאה מומלצת של ריצ'רד פיינמן"))
+        XCTAssertNil(place("מבחנים ופתרונות"))
+        XCTAssertNil(place("רשימות קריאה"), "a reading list isn't lecture notes")
+        XCTAssertNil(place("הרצאות העשרה פופולריות לצפיה (כבידה, כאוס)"), "talks to watch aren't the course's lectures")
+        XCTAssertEqual(place("סיכומי ההרצאות"), "lecture row")
+        XCTAssertEqual(place("תרגיל 3 - שבוע 5"), "homework 3", "the number comes first")
+        XCTAssertEqual(place("הרצאה 2 - שבוע 1"), "lecture 2")
+        XCTAssertEqual(place("תרגיל בית מספר 3"), "homework 3")
+        XCTAssertEqual(place("תרגיל בית מס. 3"), "homework 3")
+        XCTAssertEqual(place("פתרון שיעורי הבית 4"), "homework 4")
+        XCTAssertEqual(place("הגשת מטלה 2"), "homework 2")
+        XCTAssertEqual(place("תרגילים 3"), "homework 3")
+        XCTAssertEqual(place("ש״ב 3"), "homework 3")
+        XCTAssertEqual(place("Assignment 3"), "homework 3")
+    }
+
+    /// Each cube of your courses, from their real Moodle pages.
+    func testRealCoursePages() {
+        let page = { (lines: String) in
+            lines.split(separator: "\n").enumerated().map { i, l in
+                let p = l.split(separator: "|", maxSplits: 1).map(String.init)
+                return MoodleItem(id: i + 1, module: p[0], name: p[1])
+            }
+        }
+        let perWeek = { (k: TrackKind) in k == .lecture ? 2 : 1 }
+        let names = { (c: CubeItems, k: TrackKind, n: Int) in c.items(k, n).map(\.name) }
+
+        let linalg = MoodleItems.byCube(page("""
+            resource|על הקורס
+            resource|דף הנוסחאות
+            resource|אלגברה לינארית לפיסיקאים - רשימות מתעדכנות
+            resource|תרגול 7
+            resource|שיעורי בית 7
+            resource|פתרון שיעורי בית 7
+            assign|הגשת שיעורי בית 7
+            """), perWeek: perWeek)
+        XCTAssertEqual(names(linalg, .homework, 7), ["הגשת שיעורי בית 7", "שיעורי בית 7", "פתרון שיעורי בית 7"])
+        XCTAssertEqual(names(linalg, .recitation, 7), ["תרגול 7"])
+        XCTAssertEqual(names(linalg, .lecture, 9), ["אלגברה לינארית לפיסיקאים - רשימות מתעדכנות"])
+
+        let mechanics = MoodleItems.byCube(page("""
+            folder|רשימות
+            resource|תרגול 4
+            resource|רשימות תרגול 4 מהזום
+            assign|תרגיל בית 4 - קבוצה 4
+            resource|פתרון תרגיל בית 4
+            """), perWeek: perWeek)
+        XCTAssertEqual(names(mechanics, .recitation, 4), ["תרגול 4", "רשימות תרגול 4 מהזום"])
+        XCTAssertEqual(names(mechanics, .homework, 4), ["תרגיל בית 4 - קבוצה 4", "פתרון תרגיל בית 4"])
+        XCTAssertEqual(names(mechanics, .lecture, 1), ["רשימות"])
+
+        let methods = MoodleItems.byCube(page("""
+            resource|תרגול 3
+            assign|תרגיל בית 3
+            resource|פתרון תרגיל בית 3
+            url|שאלון לשבוע 3
+            resource|רשימות לשבוע 3
+            """), perWeek: perWeek)
+        XCTAssertEqual(names(methods, .lecture, 5), ["שאלון לשבוע 3", "רשימות לשבוע 3"], "week 3 is lectures 5–6")
+        XCTAssertEqual(names(methods, .lecture, 6), ["שאלון לשבוע 3", "רשימות לשבוע 3"])
+        XCTAssertEqual(names(methods, .lecture, 7), [])
+        XCTAssertEqual(names(methods, .homework, 3), ["תרגיל בית 3", "פתרון תרגיל בית 3"])
+
+        let calculus = MoodleItems.byCube(page("""
+            resource|סיכומי הרצאות משנים קודמות
+            url|הקלטת שיעור 20.10.26
+            url|הקלטת שיעור 22.10.26
+            url|הקלטת שיעור 29.10.26
+            url|הקלטת שיעור 3.11.26
+            resource|תרגול 2
+            assign|תרגיל בית 2
+            url|שבוע 2 - תרגול 1
+            url|שבוע 2 - תרגול 2
+            """), perWeek: perWeek)
+        XCTAssertEqual(names(calculus, .lecture, 1), ["הקלטת שיעור 20.10.26", "סיכומי הרצאות משנים קודמות"])
+        XCTAssertEqual(names(calculus, .lecture, 4), ["הקלטת שיעור 3.11.26", "סיכומי הרצאות משנים קודמות"], "by date, not by name")
+        XCTAssertEqual(names(calculus, .recitation, 2), ["תרגול 2", "שבוע 2 - תרגול 1", "שבוע 2 - תרגול 2"])
+        XCTAssertEqual(names(calculus, .recitation, 1), [])
+        XCTAssertEqual(names(calculus, .homework, 2), ["תרגיל בית 2"])
+    }
+
+    func testPagesFromBookmark() throws {
+        let json = #"{"base":"https://moodle.tau.ac.il","v":7,"pages":{"0321 - X":{"id":42,"items":["#
+            + #"{"id":"284247","module":"assign","name":"הגשת שיעורי בית 7"},{"id":5,"module":"../x","name":"תרגול 1"}]},"#
+            + #""bad":{"id":1,"items":[{"id":"x","module":"url","name":"a"}]}}}"#
+        var c = URLComponents(string: "taudo://sync")!
+        c.queryItems = [URLQueryItem(name: "d", value: json)]
+        let p = try XCTUnwrap(MoodleConnect.payload(from: c.url!))
+        XCTAssertEqual(p.validPages["0321 - X"]?.items.map(\.id), [284247], "Moodle's string ids; a module type must fit in a URL path")
+        XCTAssertNil(p.validPages["bad"], "a page that can't be read is left out, not the whole sync")
+
+        var d = AppData(courses: [Course(name: "X", tracks: [])])
+        d.courses[0].moodleKey = "0321 - X"
+        d.moodlePages = p.validPages
+        XCTAssertEqual(d.moodleCourseURL(d.courses[0])?.absoluteString, "https://moodle.tau.ac.il/course/view.php?id=42")
+        let item = try XCTUnwrap(d.moodleItems(for: d.courses[0]).items(.homework, 7).first)
+        XCTAssertEqual(d.moodleURL(item)?.absoluteString, "https://moodle.tau.ac.il/mod/assign/view.php?id=284247")
+        // A deadline the calendar gave no link opens its assignment, found by name on its course page.
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let e = MoodleEvent(uid: "9@moodle.tau.ac.il", summary: "יש להגיש את 'הגשת שיעורי בית 7'", categories: ["0321 - X"], start: at, end: at)
+        XCTAssertEqual(d.moodleURL(for: e)?.absoluteString, "https://moodle.tau.ac.il/mod/assign/view.php?id=284247")
+    }
+}
+
+final class CourseFilesTests: XCTestCase {
     func testScanAndLink() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -276,23 +408,10 @@ final class CourseFilesTests: XCTestCase {
             try fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
             fm.createFile(atPath: u.path, contents: Data())
         }
-        try touch("psets/pset7/07-Homework.pdf")
-        try touch("psets/pset10/pset10.lyx")
         try touch("videos/bar-sinai/03 - 0366110001 - Calculus 1a for Physics.mkv")
-        try touch("videos/bar-sinai/lecture_notes/03.pdf")
-        try touch("videos/שיעור 04.mp4")
-        try touch("recitations/rec2.pdf")
-        try touch("_to_delete/psets/pset1/x.pdf")
-        try touch("psets/pset3/q2/sol.pdf")
+        try touch("_to_delete/0321999999.pdf")
         let f = CourseFiles.scan(root)
-        XCTAssertEqual(f.urls(.homework, 7).map(\.lastPathComponent), ["pset7"])
-        XCTAssertEqual(f.urls(.homework, 10).count, 1)
-        XCTAssertTrue(f.urls(.homework, 1).isEmpty, "_to_delete is skipped")
-        XCTAssertEqual(f.urls(.homework, 3).map(\.lastPathComponent), ["pset3"])
-        XCTAssertTrue(f.urls(.homework, 2).isEmpty, "a folder inside pset3 isn't homework 2")
-        XCTAssertNil(f.items[.lecture], "recordings open on Panopto, not from disk")
-        XCTAssertEqual(f.urls(.recitation, 2).count, 1)
-        XCTAssertTrue(f.codes.contains("0366110001"))
+        XCTAssertEqual(f.codes, ["0366110001"], "_to_delete is skipped")
 
         var d = AppData(courses: [.standard("Calculus for Physics"), .standard("Linear Algebra for Physics"), .standard("Methods in Theoretical Physics 1")])
         let ev = { (key: String) in MoodleEvent(uid: key, summary: "HW 1", categories: [key], start: .now, end: .now) }
@@ -756,6 +875,7 @@ final class RecordingTests: XCTestCase {
         XCTAssertEqual(Recordings.number("תרגול אחד עשר"), 11)
         XCTAssertNil(Recordings.number("שעת הוכחות"))
         XCTAssertNil(Recordings.number("שיטות 1 ימי רביעי"), "a course number isn't a session number")
+        XCTAssertEqual(MoodleItems.place("תרגול שלישי").map { "\($0.kind)" }, "recitation")
     }
 
     /// Lecture recordings without numbers are numbered in date order: Panopto lists newest first.

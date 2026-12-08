@@ -161,7 +161,7 @@ struct Settings: Codable, Hashable, Sendable {
     var alertChanges: Bool = true
     /// Morning summary of today's and tomorrow's deadlines (hour of day; nil = off).
     var digestHour: Int? = 8
-    /// Folder holding one subfolder per course (named like the course), for opening pset folders and recitation notes.
+    /// Folder holding one subfolder per course (named like the course), where the bookmark files downloaded course files.
     var courseworkFolder: String = ""
     /// Secret baked into the sync bookmark, so other web pages can't send taudo://sync data.
     var syncKey: String = UUID().uuidString
@@ -238,11 +238,14 @@ extension AppData {
     /// The course's pace: with the class unless self-study is turned on.
     func pace(_ c: Course) -> Pace { settings.selfStudy ? c.pace : .withClass }
 
-    /// Where a Moodle event opens: its activity page from the bookmark, else a Moodle link in its description, else
-    /// Moodle's calendar on its day (which links to the activity). nil for exams from Arazim and your own deadlines.
+    /// Where a Moodle event opens: its activity page from the bookmark (by event, else by name on its course page), else a
+    /// Moodle link in its description, else Moodle's calendar on its day (which links to the activity). nil for exams from
+    /// Arazim and your own deadlines.
     func moodleURL(for e: MoodleEvent) -> URL? {
         let id = e.moodleEventID
         if let u = id.flatMap({ moodleLinks[String($0)] }).flatMap(URL.init(string:)) { return u }
+        if id != nil, let items = e.courseKey.flatMap({ moodlePages[$0] })?.items.filter({ $0.matches(e) }),
+           let item = items.first(where: \.isSubmission) ?? items.first { return moodleURL(item) }
         if let u = e.url.flatMap(URL.init(string:)) { return u }
         guard let id else { return nil }
         let base = settings.moodleBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -335,6 +338,8 @@ struct AppData: Codable, Sendable {
     var recordings: [String: [Recording]] = [:]
     /// Moodle event ID → its activity page (sent by the sync bookmark; the export has no links).
     var moodleLinks: [String: String] = [:]
+    /// Moodle course shortname → its course page (sent by the sync bookmark).
+    var moodlePages: [String: MoodleCoursePage] = [:]
 
     init(courses: [Course]) { self.courses = courses }
 
@@ -364,6 +369,7 @@ struct AppData: Codable, Sendable {
         moodleCourseNames = try c.decodeIfPresent([String: String].self, forKey: .moodleCourseNames) ?? [:]
         recordings = try c.decodeIfPresent([String: [Recording]].self, forKey: .recordings) ?? [:]
         moodleLinks = try c.decodeIfPresent([String: String].self, forKey: .moodleLinks) ?? [:]
+        moodlePages = try c.decodeIfPresent([String: MoodleCoursePage].self, forKey: .moodlePages) ?? [:]
     }
 
     /// A fresh install starts empty; the welcome window creates courses from Moodle.

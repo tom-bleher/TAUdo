@@ -63,11 +63,13 @@
 "Not done" = "לא בוצע";
 "Not synced yet" = "עוד לא סונכרן";
 "Nothing coming up." = "אין מועדים קרובים.";
-"One subfolder per course, named like the course. Homework and recitation cubes then open their pset folder or notes (⌘-click or right-click)." = "תיקייה לכל קורס, בשם הקורס. כך קוביות של שיעורי בית ותרגולים פותחות את תיקיית התרגיל או את קובץ התרגול (⌘-לחיצה או לחיצה ימנית).";
-"Open %@" = "פתיחת %@";
+"One subfolder per course, named like the course. Course files the bookmark downloads go there." = "תיקייה לכל קורס, בשם הקורס. לשם נשמרים קבצי הקורס שהסימנייה מורידה.";
 "Open Moodle in browser" = "פתיחת Moodle בדפדפן";
-"Open course folder" = "פתיחת תיקיית הקורס";
 "Open in Moodle" = "פתיחה ב־Moodle";
+"Open “%@” in Moodle" = "פתיחת ״%@״ ב־Moodle";
+"Open course in Moodle" = "פתיחת הקורס ב־Moodle";
+"Submit in Moodle" = "הגשה ב־Moodle";
+"Submit “%@” in Moodle" = "הגשת ״%@״ ב־Moodle";
 "Other" = "אחר";
 "Pace" = "קצב";
 "Quit TAUdo" = "יציאה מ־TAUdo";
@@ -95,7 +97,7 @@
 "Your saved data couldn't be read, so TAUdo started fresh. The old file is kept at %@." = "לא ניתן היה לקרוא את הנתונים השמורים, לכן TAUdo התחיל מחדש. הקובץ הישן נשמר ב־%@.";
 "overdue" = "באיחור";
 "self-study" = "לימוד עצמי";
-"⌘-click: open %@" = "⌘-לחיצה: פתיחת %@";
+"⌘-click: open in Moodle" = "⌘-לחיצה: פתיחה ב־Moodle";
 "⌥-click a cube in the menu bar panel to say where the class is now. The class keeps advancing from there." = "⌥-לחיצה על קובייה בחלון של TAUdo מסמנת איפה הכיתה נמצאת עכשיו. הסימון ממשיך להתקדם משם.";
 "%lld courses are tracked." = "%lld קורסים במעקב.";
 "Add as a new course" = "הוספה כקורס חדש";
@@ -105,7 +107,7 @@
 "Choose…" = "בחירה…";
 "Connected. Deadlines sync on their own." = "מחובר. מועדי ההגשה מסתנכרנים מעצמם.";
 "Course folder (optional)" = "תיקיית קורסים (לא חובה)";
-"If you keep one folder per course, cubes can open your homework folders and recitation notes." = "אם יש לך תיקייה לכל קורס, הקוביות יכולות לפתוח את תיקיות התרגילים ואת קובצי התרגולים שלך.";
+"If you keep one folder per course, course files the bookmark downloads go there." = "אם יש לך תיקייה לכל קורס, קבצי הקורס שהסימנייה מורידה נשמרים שם.";
 "No Moodle courses with deadlines yet. You can add courses in Settings." = "עדיין אין קורסים ב־Moodle עם מועדי הגשה. אפשר להוסיף קורסים בהגדרות.";
 "No courses yet. Connect Moodle and pick your courses, or add one in Settings." = "אין עדיין קורסים. התחברו ל־Moodle ובחרו את הקורסים שלכם, או הוסיפו קורס בהגדרות.";
 "Not my course" = "לא הקורס שלי";
@@ -271,5 +273,5 @@
 "Checked Moodle: nothing new submitted" = "נבדק ב־Moodle: אין הגשות חדשות";
 "An assignment counts once Moodle says Submitted for grading." = "מטלה נחשבת מוגשת כש־Moodle מציג ״הוגש למתן ציון״.";
 "Marked as submitted" = "סומנו כמוגשים";
-"The new bookmark checks your submissions more reliably. Install it again from Settings › Moodle." = "הסימנייה החדשה בודקת את ההגשות שלכם בצורה אמינה יותר. התקינו אותה מחדש בהגדרות › Moodle.";
+"The new bookmark opens homework and recitations on their own Moodle pages. Install it again from Settings › Moodle." = "הסימנייה החדשה פותחת שיעורי בית ותרגולים בעמודים שלהם ב־Moodle. התקינו אותה מחדש בהגדרות › Moodle.";
 "Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";
