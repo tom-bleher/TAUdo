@@ -32,8 +32,8 @@ targets:
       properties:
         CFBundleDisplayName: TAUdo
         CFBundleIconFile: AppIcon
-        CFBundleShortVersionString: "0.6.2"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "11"
         LSUIElement: true
         CFBundleURLTypes:
           - CFBundleURLName: io.github.tombleher.TAUdo.sync
