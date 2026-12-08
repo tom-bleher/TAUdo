@@ -45,6 +45,9 @@ enum Lang {
     /// would otherwise show as "3+".
     static func ltr(_ s: String) -> String { "\u{2066}\(s)\u{2069}" }
 
+    /// Keeps a name (a recording, a Moodle item) in its own direction inside a sentence: "Open “תרגול 3”", not "Open 3 תרגול".
+    static func isolated(_ s: String) -> String { "\u{2068}\(s)\u{2069}" }
+
     private static func relaunch() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")

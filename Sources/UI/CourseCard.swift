@@ -36,8 +36,27 @@ struct CourseCard: View {
             }
             .contextMenu {
                 if !recordings.isEmpty {
+                    // Lectures, then recitations, by number; then the rest. A recording named only after the course is
+                    // shown by its number.
+                    let sorted = Recordings.sorted(recordings)
                     Menu("Recordings in Panopto") {
-                        ForEach(Recordings.sorted(recordings), id: \.url) { r in Button(r.name) { NSWorkspace.shared.open(r.url) } }
+                        ForEach([TrackKind.lecture, .recitation], id: \.self) { k in
+                            let list = sorted.filter { $0.kind == k && $0.number != nil }
+                            if !list.isEmpty {
+                                Section(k.label) {
+                                    ForEach(list, id: \.recording.url) { p in
+                                        Button(Recordings.isCourseTitle(p.recording.name) ? "\(k.label) \(p.number!)"
+                                               : Lang.isolated("\(p.number!) · \(p.recording.name)")) { NSWorkspace.shared.open(p.recording.url) }
+                                    }
+                                }
+                            }
+                        }
+                        let rest = sorted.filter { $0.number == nil }
+                        if !rest.isEmpty {
+                            Section("Other") {
+                                ForEach(rest, id: \.recording.url) { p in Button(p.recording.name) { NSWorkspace.shared.open(p.recording.url) } }
+                            }
+                        }
                     }
                 }
                 if let folder = model.data.folder(for: course) { Button("Open course folder") { NSWorkspace.shared.open(folder) } }
@@ -132,7 +151,7 @@ struct CourseCard: View {
                 // Two recordings for one session (e.g. two parts): name them apart.
                 ForEach(recordings, id: \.url) { r in
                     Button { NSWorkspace.shared.open(r.url) } label: {
-                        recordings.count > 1 ? Text("Watch “\(r.name)” in Panopto") : Text("Watch in Panopto")
+                        recordings.count > 1 ? Text("Watch “\(Lang.isolated(r.name))” in Panopto") : Text("Watch in Panopto")
                     }
                 }
                 ForEach(files.prefix(4), id: \.self) { f in

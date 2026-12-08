@@ -745,12 +745,48 @@ final class RecordingTests: XCTestCase {
         XCTAssertEqual(Recordings.number("הרצאה 5 - פתרון תרגול"), 5)
     }
 
+    /// Recitations named with Hebrew ordinals, and the weekday after them (Linear Algebra for Physics).
+    func testOrdinals() {
+        XCTAssertEqual(Recordings.number("תרגול שביעי יום חמישי"), 7)
+        XCTAssertEqual(Recordings.kind("תרגול שביעי יום חמישי"), .recitation)
+        XCTAssertEqual(Recordings.number("יום חמישי תרגול חמישי"), 5, "the weekday before the word doesn't count")
+        XCTAssertEqual(Recordings.number("תרגול שני יום רביעי"), 2)
+        XCTAssertEqual(Recordings.number("תרגול ראשון יום חמישי"), 1)
+        XCTAssertEqual(Recordings.number("הרצאה שנייה"), 2)
+        XCTAssertEqual(Recordings.number("תרגול אחד עשר"), 11)
+        XCTAssertNil(Recordings.number("שעת הוכחות"))
+        XCTAssertNil(Recordings.number("שיטות 1 ימי רביעי"), "a course number isn't a session number")
+    }
+
+    /// Lecture recordings without numbers are numbered in date order: Panopto lists newest first.
+    func testUnnumberedLecturesInDateOrder() {
+        let calculus = (1...3).map { _ in rec("0366110001 - חשבון דיפרנציאלי ואינטגרלי 1א לפיזיקה0366110001 - Calculus 1a for Physics") }
+        let m = Recordings.byCube(calculus)
+        XCTAssertEqual(m[.lecture]?[1], [calculus[2]], "the last listed is the oldest")
+        XCTAssertEqual(m[.lecture]?[3], [calculus[0]])
+
+        // Methods: lectures by weekday, recitations numbered newest first.
+        let methods = [rec("שיטות 1 ימי חמישי"), rec("תרגול 2"), rec("שיטות 1 ימי רביעי"), rec("תרגול 1"), rec("שיטות ימי רביעי")]
+        let mm = Recordings.byCube(methods)
+        XCTAssertEqual(mm[.lecture]?[1], [methods[4]])
+        XCTAssertEqual(mm[.lecture]?[3], [methods[0]])
+        XCTAssertEqual(mm[.recitation]?[2], [methods[1]])
+
+        // In a folder kept in its own order (oldest first), the numbered recordings show it.
+        let ordered = [rec("תרגול 1"), rec("שיטות ימי רביעי"), rec("תרגול 2"), rec("שיטות ימי חמישי")]
+        XCTAssertEqual(Recordings.byCube(ordered)[.lecture]?[1], [ordered[1]])
+
+        // Numbered lectures: the unnumbered ones stay on the course only.
+        let linalg = [rec("שיעור 2 - 21.10.2026: העתקות ושדות"), rec("שעת הוכחות"), rec("שיעור 1 - 19.10.2026: קבוצות והעתקות")]
+        XCTAssertEqual(Recordings.placed(linalg).map(\.number), [2, nil, 1])
+    }
+
     func testByCubeAndOrder() {
         let list = [rec("תרגול 2"), rec("הרצאה 10"), rec("הרצאה 2"), rec("סיכום הקורס"), rec("הרצאה 2 - חלק ב")]
         let m = Recordings.byCube(list)
         XCTAssertEqual(m[.lecture]?[2]?.map(\.name), ["הרצאה 2", "הרצאה 2 - חלק ב"])
         XCTAssertEqual(m[.recitation]?[2]?.count, 1)
-        XCTAssertEqual(Recordings.sorted(list).map(\.name), ["הרצאה 2", "הרצאה 2 - חלק ב", "הרצאה 10", "תרגול 2", "סיכום הקורס"])
+        XCTAssertEqual(Recordings.sorted(list).map(\.recording.name), ["הרצאה 2", "הרצאה 2 - חלק ב", "הרצאה 10", "תרגול 2", "סיכום הקורס"])
     }
 
     /// The bookmark's list keeps only https Panopto viewer links, per course.
