@@ -268,6 +268,8 @@
 "Sync bookmark" = "סימניית סנכרון";
 "Moodle's calendar doesn't say what you've submitted. Click the bookmark on Moodle after you hand something in, and TAUdo marks it." = "היומן של Moodle לא מראה מה הגשתם. אחרי שאתם מגישים משהו, לחצו על הסימנייה ב־Moodle ו־TAUdo יסמן אותו.";
 "TAUdo couldn't read what the bookmark sent" = "‏TAUdo לא הצליח לקרוא את מה שהסימנייה שלחה";
+"This TAUdo bookmark is too old to check submissions" = "‏סימניית TAUdo הזו ישנה מדי ולא בודקת הגשות";
+"Install the new one and delete the old one from your browser." = "התקינו את החדשה ומחקו את הישנה מהדפדפן.";
 "Reload the Moodle page and click the bookmark again." = "טענו מחדש את הדף ב־Moodle ולחצו שוב על הסימנייה.";
 "Couldn't check submissions on Moodle" = "לא ניתן היה לבדוק את ההגשות ב־Moodle";
 "Checked Moodle: nothing new submitted" = "נבדק ב־Moodle: אין הגשות חדשות";

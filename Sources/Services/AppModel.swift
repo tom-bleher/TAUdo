@@ -276,7 +276,11 @@ final class AppModel {
         if let t = p.took { Self.log.notice("bookmark sync took \(t.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value) ms" }.joined(separator: ", "), privacy: .public)") }
         // Replace per course: a course whose block didn't answer this time keeps its last list.
         data.recordings.merge(p.validRecordings.filter { !$0.value.isEmpty }) { _, new in new }
-        if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
+        if !p.checksSubmissions {
+            // Stays in the panel: until it's replaced, nothing you hand in gets marked.
+            bookmarkFailed(String(localized: "This TAUdo bookmark is too old to check submissions"),
+                           String(localized: "Install the new one and delete the old one from your browser."), reinstall: true)
+        } else if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
             Notifier.post(String(localized: "Update your TAUdo bookmark"),
                           String(localized: "The new bookmark opens homework and recitations on their own Moodle pages. Install it again from Settings › Moodle."), id: "bookmark.old")
         }
@@ -298,8 +302,7 @@ final class AppModel {
             let known = Set(data.events.compactMap(\.moodleEventID).map(String.init))
             data.moodleLinks = data.moodleLinks.merging(p.validLinks(host: moodleHost)) { _, new in new }.filter { known.contains($0.key) }
             push()
-            // Before version 4 the bookmark doesn't check submissions; the update alert above says so.
-            if !checked && (p.v ?? 1) >= 4 {
+            if !checked && p.checksSubmissions {
                 bookmarkFailed(String(localized: "Couldn't check submissions on Moodle"),
                                String(localized: "Reload the Moodle page and click the bookmark again."), reinstall: false)
             } else if checked {

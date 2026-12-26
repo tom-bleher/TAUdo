@@ -26,6 +26,8 @@ enum MoodleConnect {
         var recordings: [String: [[String]]]?
         /// Bookmark version: 2 and up send recordings, 4 and up confirmed submissions. nil before version 2.
         var v: Int?
+        /// Whether this bookmark's version checks submissions at all.
+        var checksSubmissions: Bool { (v ?? 1) >= 4 }
         /// Milliseconds after the click when each part of the sync finished (link, submissions, panopto, download).
         var took: [String: Int]?
 

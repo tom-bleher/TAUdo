@@ -241,7 +241,11 @@ final class ConnectTests: XCTestCase {
     func testOldBookmarksReportNoSubmissions() throws {
         var c = URLComponents(string: "taudo://sync")!
         c.queryItems = [URLQueryItem(name: "d", value: #"{"base":"x","v":3,"pendingIDs":[2],"pendingFrom":1000000}"#)]
-        XCTAssertNil(try XCTUnwrap(MoodleConnect.payload(from: c.url!)).submitted)
+        let old = try XCTUnwrap(MoodleConnect.payload(from: c.url!))
+        XCTAssertNil(old.submitted)
+        XCTAssertFalse(old.checksSubmissions, "TAUdo asks for the new bookmark")
+        c.queryItems = [URLQueryItem(name: "d", value: #"{"base":"x","v":4,"submitted":[2]}"#)]
+        XCTAssertTrue(try XCTUnwrap(MoodleConnect.payload(from: c.url!)).checksSubmissions)
     }
 
     func testBookmarkletIsValidJavaScript() throws {
