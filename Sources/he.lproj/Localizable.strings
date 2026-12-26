@@ -275,5 +275,5 @@
 "Checked Moodle: nothing new submitted" = "נבדק ב־Moodle: אין הגשות חדשות";
 "An assignment counts once Moodle says Submitted for grading." = "מטלה נחשבת מוגשת כש־Moodle מציג ״הוגש למתן ציון״.";
 "Marked as submitted" = "סומנו כמוגשים";
-"The new bookmark opens homework and recitations on their own Moodle pages. Install it again from Settings › Moodle." = "הסימנייה החדשה פותחת שיעורי בית ותרגולים בעמודים שלהם ב־Moodle. התקינו אותה מחדש בהגדרות › Moodle.";
+"The new bookmark also finds submissions with a due date far ahead. Install it again from Settings › Moodle, and delete the old one." = "הסימנייה החדשה מזהה גם הגשות שהמועד שלהן רחוק. התקינו אותה מחדש בהגדרות › Moodle ומחקו את הישנה.";
 "Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";

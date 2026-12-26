@@ -282,7 +282,7 @@ final class AppModel {
                            String(localized: "Install the new one and delete the old one from your browser."), reinstall: true)
         } else if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
             Notifier.post(String(localized: "Update your TAUdo bookmark"),
-                          String(localized: "The new bookmark opens homework and recitations on their own Moodle pages. Install it again from Settings › Moodle."), id: "bookmark.old")
+                          String(localized: "The new bookmark also finds submissions with a due date far ahead. Install it again from Settings › Moodle, and delete the old one."), id: "bookmark.old")
         }
         if let dl = p.download, dl.count > 0 {
             data.downloads.removeAll { $0.courseID == dl.courseID }

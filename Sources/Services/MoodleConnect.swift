@@ -77,7 +77,7 @@ enum MoodleConnect {
     }
 
     /// The version of the bookmark this TAUdo makes; older ones are asked to be installed again.
-    static let bookmarkVersion = 7
+    static let bookmarkVersion = 8
 
     /// A usable export link for `host`, or nil (wrong site, not an export link, or the guest account).
     static func exportLink(_ s: String, host: String) -> String? {
@@ -271,6 +271,20 @@ enum MoodleConnect {
           // Midnight on the 1st, so a daylight saving change can't push the last month past `end`.
           d.setDate(1); d.setHours(0, 0, 0, 0);
           while (d <= end) { months.push([d.getFullYear(), d.getMonth() + 1]); d.setMonth(d.getMonth() + 1); }
+          const monthViews = list => ajax(list.map(([y, m]) => ["core_calendar_get_calendar_monthly_view", {year: y, month: m, courseid: 1, day: 1}]));
+          // Months past those that the calendar export has events in: a deadline can be far ahead (even by a typo in its year).
+          const laterViews = async () => {
+            try {
+              const url = await link;
+              if (!url) return [];
+              const ics = await (await fetch(url, {credentials: "include"})).text(), later = new Map();
+              for (const [, y, m, day, h, min] of ics.matchAll(/^DTSTART[^:\r\n]*:(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d))?/gm)) {
+                const at = new Date(Date.UTC(y, m - 1, day, h || 0, min || 0));
+                if (at >= d) later.set(at.getFullYear() * 12 + at.getMonth(), [at.getFullYear(), at.getMonth() + 1]);
+              }
+              return later.size ? await monthViews([...later.values()].slice(0, 12)) : [];
+            } catch (e) { return []; }
+          };
           // The to-do list, page by page (older overdue items can fill a page); stops after a few pages.
           const todoList = async () => {
             const evs = [];
@@ -285,10 +299,9 @@ enum MoodleConnect {
             }
             return {evs, full: true};
           };
-          const [pending, views] = await Promise.all([todoList(),
-            ajax(months.map(([y, m]) => ["core_calendar_get_calendar_monthly_view", {year: y, month: m, courseid: 1, day: 1}]))]);
+          const [pending, views, later] = await Promise.all([todoList(), monthViews(months), laterViews()]);
           const events = [];
-          for (const v of views) {
+          for (const v of [...views, ...later]) {
             if (!v || v.error) continue;
             for (const w of v.data.weeks || []) for (const day of w.days || []) for (const e of day.events || []) {
               if (e.url) links[e.id] = e.url;
@@ -361,7 +374,8 @@ enum MoodleConnect {
           return await post(fields);
         } catch (e) { return null; }
       };
-      const [, , exportURL] = await Promise.all([timed("panopto", panopto()), timed("submissions", submissions()), timed("link", exportLink())]);
+      const link = timed("link", exportLink());
+      const [, , exportURL] = await Promise.all([timed("panopto", panopto()), timed("submissions", submissions()), link]);
       let download = null;
       if (wantDownload) {
         const save = (blob, name) => {
