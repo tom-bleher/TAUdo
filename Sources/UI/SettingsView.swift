@@ -206,7 +206,7 @@ struct MoodleSettings: View {
             Row("Submissions") {
                 if let t = model.data.lastStatusCheck { Text("Submissions checked \(t.relative(to: model.now))") } else { Text("Submissions never checked") }
             }
-            if BrowserHost.firefox != nil {
+            if BrowserHost.isPublished, BrowserHost.firefox != nil {
                 Row("Firefox Extension") {
                     InstallExtensionButton()
                     Note("Checks what you've submitted by itself, while you use Moodle in Firefox. Its button also downloads a course page's files.")

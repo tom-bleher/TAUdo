@@ -4,7 +4,7 @@
 #   scripts/extension.sh --publish   sign (unlisted) and upload to the release "extension"
 #
 # The app's "Install Firefox extension…" and Firefox's own updates both use that release, so publish the extension
-# before an app version that needs it. Mozilla signs each version once: bump "version" in extension/manifest.json.
+# before an app version that needs it (and set BrowserHost.isPublished in that version). Mozilla signs each version once: bump "version" in extension/manifest.json.
 # Signing needs WEB_EXT_API_KEY and WEB_EXT_API_SECRET from https://addons.mozilla.org/developers/addon/api/key/
 set -euo pipefail
 cd "${0:A:h:h}"
