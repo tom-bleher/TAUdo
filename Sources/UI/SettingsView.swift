@@ -73,7 +73,7 @@ struct GeneralSettings: View {
                     DatePicker("Ends", selection: $m.data.settings.semesterEnd, in: m.data.settings.semesterStart..., displayedComponents: .date)
                         .padding(.leading, 10)
                 }
-                .fixedSize()
+                .fixedSize().tauDates()
                 Note("These dates set where the class marker is in each course.")
             }
             Row("Self-study") {
@@ -87,6 +87,11 @@ struct GeneralSettings: View {
             }
         }
     }
+}
+
+private extension View {
+    /// Days on TAU's calendar: abroad, midnight in Israel would show as the day before.
+    func tauDates() -> some View { environment(\.timeZone, ICS.defaultTimeZone) }
 }
 
 // MARK: Menu bar
@@ -447,7 +452,7 @@ struct CoursesSettings: View {
                     if c.pace == .selfStudy {
                         DatePicker("Finish by", selection: Binding(get: { c.targetDate ?? model.data.settings.semesterEnd },
                                                                    set: { course.wrappedValue.targetDate = $0 }), displayedComponents: .date)
-                            .fixedSize()
+                            .fixedSize().tauDates()
                     }
                 } }
                 field("Folder") {
