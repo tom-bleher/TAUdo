@@ -377,6 +377,7 @@ struct CalendarSettings: View {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!)
                 }
                 Note("Add your Google account in System Settings › Internet Accounts with Calendars on, then pick one of its calendars above. TAUdo writes to it like any other calendar: all-day deadlines, done marks and alerts. To keep them apart, first create a calendar named Moodle in Google Calendar.")
+                Note("Google can't alert you on the day of an all-day event, so those reminders are Mac notifications: keep them on.")
             }
         }
         .onAppear { model.refreshCalendarChoices() }

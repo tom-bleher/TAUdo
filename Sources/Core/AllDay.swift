@@ -9,6 +9,17 @@ enum AllDay {
         return calendar.startOfDay(for: isDeadline && midnight ? date.addingTimeInterval(-1) : date)
     }
 
+    /// The day of an event's all-day calendar entry.
+    static func day(of e: MoodleEvent, isDeadline: Bool) -> Date {
+        e.isAllDay ? Calendar.current.startOfDay(for: e.start) : day(of: isDeadline ? e.due : e.start, isDeadline: isDeadline)
+    }
+
+    /// The lead times that fall on the event's own day. Google's alerts can only come before an event starts, and an
+    /// all-day one starts at midnight, so these need another way.
+    static func onTheDay(leadMinutes: [Int], due: Date, day: Date) -> [Int] {
+        leadMinutes.filter { day.addingTimeInterval(Double($0) * 60) < due }
+    }
+
     /// Reminder lead times (minutes before `due`) as seconds before the start of the all-day event `day`,
     /// so each alert still fires at the same moment before the deadline.
     static func alarms(leadMinutes: [Int], due: Date, day: Date) -> [TimeInterval] {

@@ -404,11 +404,11 @@ final class AppModel {
             let s = data.settings
             Notifier.sound = s.notificationSound
             // With calendar sync working, the calendar's alerts remind you (and reach your iPhone via iCloud).
-            // If it failed, TAUdo's own reminders do.
-            var calendarReminds = false
+            // If it failed, TAUdo's own reminders do; and on the day itself where the calendar can't.
+            var alerts = CalendarAlerts.none
             if s.calendarSync {
                 calendarAlarmsCleared = false
-                calendarReminds = await syncCalendar()
+                alerts = await syncCalendar()
             } else if let id = s.calendarID, calendar.hasAccess, !calendarAlarmsCleared {
                 // Sync was turned off: leave the events, but drop their alerts so you aren't reminded twice.
                 calendarAlarmsCleared = true
@@ -419,29 +419,40 @@ final class AppModel {
             let deadlines = data.deadlines()
             let names = Dictionary(deadlines.map { ($0.id, self.courseName($0)) }, uniquingKeysWith: { a, _ in a })
             let links = Dictionary(deadlines.map { ($0.id, self.data.moodleURL(for: $0.event)) }, uniquingKeysWith: { a, _ in a })
-            await Notifier.reschedule(.init(deadlines: deadlines, courseName: { names[$0.id] ?? "" },
-                                            leadMinutes: s.reminderMinutes, reminders: s.notifications && !calendarReminds,
+            let leads = { (d: Deadline) -> [Int] in
+                switch alerts {
+                case _ where !s.notifications: []
+                case .none: s.reminderMinutes
+                case .beforeTheDay: AllDay.onTheDay(leadMinutes: s.reminderMinutes, due: d.due, day: AllDay.day(of: d.event, isDeadline: true))
+                case .all: []
+                }
+            }
+            await Notifier.reschedule(.init(deadlines: deadlines, courseName: { names[$0.id] ?? "" }, leadMinutes: leads,
                                             digestHour: s.notifications ? s.digestHour : nil, link: { links[$0.id] ?? nil }))
         }
     }
 
-    /// Mirrors the deadlines into the calendar. Returns whether it worked (so its alerts will fire).
-    private func syncCalendar() async -> Bool {
+    /// Which reminders the calendar gives.
+    private enum CalendarAlerts { case none, beforeTheDay, all }
+
+    /// Mirrors the deadlines into the calendar. Returns which of its alerts will fire (none if it didn't work).
+    private func syncCalendar() async -> CalendarAlerts {
         do {
             if !calendar.hasAccess, !(try await calendar.requestAccess()) {
                 calendarStatus = String(localized: "No calendar access. Allow TAUdo in System Settings › Privacy & Security › Calendars.")
-                return false
+                return .none
             }
             let cal = try calendar.calendar(id: data.settings.calendarID, name: data.settings.calendarName)
             refreshCalendarChoices()
             if data.settings.calendarID != cal.calendarIdentifier { data.settings.calendarID = cal.calendarIdentifier }
             // Read after the access prompt, so course indices match the courses as they are now.
-            let r = try calendar.sync(plannedEvents(data.deadlines()), into: cal, keepBefore: data.settings.semesterStart)
+            let onTheDay = CalendarSync.alertsOnTheDay(cal)
+            let r = try calendar.sync(plannedEvents(data.deadlines(), alertsOnTheDay: onTheDay), into: cal, keepBefore: data.settings.semesterStart)
             calendarStatus = String(localized: "Calendar “\(cal.title)” is up to date") + (r.created + r.updated + r.deleted > 0 ? " " + Lang.ltr("(+\(r.created) ~\(r.updated) −\(r.deleted))") : "")
-            return true
+            return onTheDay ? .all : .beforeTheDay
         } catch {
             calendarStatus = String(localized: "Calendar sync failed: \(error.localizedDescription)")
-            return false
+            return .none
         }
     }
 
@@ -461,7 +472,7 @@ final class AppModel {
         push()
     }
 
-    func plannedEvents(_ deadlines: [Deadline]) -> [CalendarSync.Planned] {
+    func plannedEvents(_ deadlines: [Deadline], alertsOnTheDay: Bool = true) -> [CalendarSync.Planned] {
         let byUID = Dictionary(deadlines.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let s = data.settings
         // Courses you said aren't yours and deadlines you hid stay out of the calendar too.
@@ -477,9 +488,11 @@ final class AppModel {
             if let d { title = (d.isDone ? "✅ " : d.due < now ? "🔴 " : "⬜ ") + title }
             // All-day events on the day they fall; the time goes in the title.
             let moment = d != nil ? e.due : e.start
-            let day = e.isAllDay ? Calendar.current.startOfDay(for: e.start) : AllDay.day(of: moment, isDeadline: d != nil)
+            let day = AllDay.day(of: e, isDeadline: d != nil)
             if !e.isAllDay { title += " · " + AllDay.time(moment, day: day) }
-            let alarms = d.map { $0.isDone ? [] : AllDay.alarms(leadMinutes: s.reminderMinutes, due: e.due, day: day) } ?? []
+            let leads = alertsOnTheDay ? s.reminderMinutes
+                : s.reminderMinutes.filter { !AllDay.onTheDay(leadMinutes: s.reminderMinutes, due: e.due, day: day).contains($0) }
+            let alarms = d.map { $0.isDone ? [] : AllDay.alarms(leadMinutes: leads, due: e.due, day: day) } ?? []
             return .init(uid: e.uid, title: title, start: day, end: day,
                          isAllDay: true, notes: e.description, url: data.moodleURL(for: e), alarms: alarms)
         }

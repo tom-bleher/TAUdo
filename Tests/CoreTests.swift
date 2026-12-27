@@ -1072,4 +1072,11 @@ final class SemesterTests: XCTestCase {
     }
 
     /// Google can't hold alerts after midnight of the day itself: those are TAUdo's.
+    func testRemindersOnTheDay() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
+        let day = cal.startOfDay(for: now)
+        let evening = day + 23.5 * 3600, morning = day + 9 * 3600
+        XCTAssertEqual(AllDay.onTheDay(leadMinutes: [1440, 180, 60], due: evening, day: day), [180, 60])
+        XCTAssertEqual(AllDay.onTheDay(leadMinutes: [1440, 600, 60], due: morning, day: day), [60])
+    }
 }

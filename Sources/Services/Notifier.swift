@@ -40,9 +40,8 @@ enum Notifier {
     struct Plan {
         var deadlines: [Deadline]
         var courseName: (Deadline) -> String
-        var leadMinutes: [Int]
-        /// Reminders before each deadline (off when calendar alerts do this job).
-        var reminders: Bool
+        /// How long before each deadline to remind you, in minutes (none when a calendar alert does this job).
+        var leadMinutes: (Deadline) -> [Int]
         var digestHour: Int?
         /// The deadline's Moodle page, opened by clicking its reminder.
         var link: (Deadline) -> URL? = { _ in nil }
@@ -56,22 +55,20 @@ enum Notifier {
         var planned: [(id: String, content: UNNotificationContent, fire: Date)] = []
         let relative = RelativeDateTimeFormatter()
         relative.locale = Lang.locale
-        if plan.reminders {
-            for d in plan.deadlines where !d.isDone && d.due > now && d.due < horizon {
-                if Task.isCancelled { return }  // superseded by a newer reschedule
-                for lead in plan.leadMinutes {
-                    let fire = d.due.addingTimeInterval(-Double(lead) * 60)
-                    guard fire > now else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = d.title
-                    content.subtitle = plan.courseName(d)
-                    // "in 1 day" as seen when the reminder fires, not when it was scheduled.
-                    content.body = String(localized: "Due \(d.due.medium(time: !d.event.isAllDay)) (\(relative.localizedString(for: d.due, relativeTo: fire)))")
-                    content.sound = sound ? .default : nil
-                    content.categoryIdentifier = category
-                    if let url = plan.link(d) { content.userInfo[linkKey] = url.absoluteString }
-                    planned.append(("\(prefix)\(d.id).\(lead)", content, fire))
-                }
+        for d in plan.deadlines where !d.isDone && d.due > now && d.due < horizon {
+            if Task.isCancelled { return }  // superseded by a newer reschedule
+            for lead in plan.leadMinutes(d) {
+                let fire = d.due.addingTimeInterval(-Double(lead) * 60)
+                guard fire > now else { continue }
+                let content = UNMutableNotificationContent()
+                content.title = d.title
+                content.subtitle = plan.courseName(d)
+                // "in 1 day" as seen when the reminder fires, not when it was scheduled.
+                content.body = String(localized: "Due \(d.due.medium(time: !d.event.isAllDay)) (\(relative.localizedString(for: d.due, relativeTo: fire)))")
+                content.sound = sound ? .default : nil
+                content.categoryIdentifier = category
+                if let url = plan.link(d) { content.userInfo[linkKey] = url.absoluteString }
+                planned.append(("\(prefix)\(d.id).\(lead)", content, fire))
             }
         }
         if let hour = plan.digestHour {

@@ -42,6 +42,13 @@ final class CalendarSync {
             .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
+    /// Whether alerts after an event starts work in this calendar, as reminders on the day of an all-day event need. iCloud
+    /// and the Mac have them. Google keeps an alert as minutes before the start (developers.google.com/workspace/calendar/api,
+    /// reminders.overrides), so elsewhere TAUdo sends those itself.
+    static func alertsOnTheDay(_ cal: EKCalendar) -> Bool {
+        cal.source.map { $0.sourceType == .local || $0.title == "iCloud" } ?? false
+    }
+
     struct Missing: LocalizedError {
         var errorDescription: String? { String(localized: "The calendar TAUdo writes to isn't available. Choose one in Settings › Calendar.") }
     }
