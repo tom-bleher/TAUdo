@@ -5,7 +5,8 @@ import UserNotifications
 /// Entry point: the language has to be pinned before SwiftUI loads any strings.
 @main
 enum Entry {
-    static func main() {
+    @MainActor static func main() {
+        if BrowserHost.isRequested { BrowserHost.run(state: AppModel.fileURL) }
         Lang.apply()
         TAUdoApp.main()
     }

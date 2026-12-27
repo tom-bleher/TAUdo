@@ -105,6 +105,7 @@ final class AppModel {
         if data.settings.notifications && data.onboarded { Task { _ = await Notifier.requestAuthorization() } }
         if !persist { Task { await scanFiles() } }
         Notifier.sound = data.settings.notificationSound
+        if persist { BrowserHost.refresh() }
         push()
     }
 
@@ -276,6 +277,7 @@ final class AppModel {
                                   String(localized: "Install it again from Settings › Moodle › Install sync bookmark…"), reinstall: true)
         }
         bookmarkProblem = nil
+        data.usesExtension = p.auto != nil
         data.settings.moodleBaseURL = p.base
         data.moodleCourseNames.merge(p.courses ?? [:]) { _, new in new }
         // Per course: one whose page didn't load this time keeps its last one.
@@ -283,11 +285,16 @@ final class AppModel {
         data.autoLinkCourses(files: files)
         // nil: the bookmark couldn't check (or, before version 4, doesn't), so nothing was learned about submissions.
         let checked = p.submitted != nil
-        if checked { data.lastStatusCheck = .now }
+        if checked, p.partial != true { data.lastStatusCheck = .now }
         if let t = p.took { Self.log.notice("bookmark sync took \(t.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value) ms" }.joined(separator: ", "), privacy: .public)") }
         // Replace per course: a course whose block didn't answer this time keeps its last list.
         data.recordings.merge(p.validRecordings.filter { !$0.value.isEmpty }) { _, new in new }
-        if !p.checksSubmissions {
+        if data.usesExtension {
+            // Firefox updates it within a day; if that didn't happen, the panel says so.
+            if (p.v ?? 1) < MoodleConnect.bookmarkVersion {
+                bookmarkProblem = BookmarkProblem(text: String(localized: "TAUdo's Firefox extension is out of date."), reinstall: true)
+            }
+        } else if !p.checksSubmissions {
             // Stays in the panel: until it's replaced, nothing you hand in gets marked.
             bookmarkFailed(String(localized: "This TAUdo bookmark is too old to check submissions"),
                            String(localized: "Install the new one and delete the old one from your browser."), reinstall: true)
@@ -313,7 +320,10 @@ final class AppModel {
             let known = Set(data.events.compactMap(\.moodleEventID).map(String.init))
             data.moodleLinks = data.moodleLinks.merging(p.validLinks(host: moodleHost)) { _, new in new }.filter { known.contains($0.key) }
             push()
-            if !checked && p.checksSubmissions {
+            if p.auto == true {
+                // Nobody asked: only say what's new. If it couldn't check, it tries again by itself.
+                if !(marked + later).isEmpty { reportSubmissions(marked + later) }
+            } else if !checked && p.checksSubmissions {
                 bookmarkFailed(String(localized: "Couldn't check submissions on Moodle"),
                                String(localized: "Reload the Moodle page and click the bookmark again."), reinstall: false)
             } else if checked {
@@ -337,6 +347,14 @@ final class AppModel {
             Notifier.post(String(localized: "Marked as submitted"),
                           marked.map { "• \($0.title) · \(courseName($0))" }.joined(separator: "\n"), id: "bookmark.result")
         }
+    }
+
+    /// Connects the Firefox extension to this TAUdo and opens Firefox's prompt to install it.
+    func installExtension() {
+        guard let firefox = BrowserHost.firefox else { return }
+        do { try BrowserHost.register() }
+        catch { bookmarkProblem = BookmarkProblem(text: error.localizedDescription, reinstall: true); return }
+        NSWorkspace.shared.open([BrowserHost.download], withApplicationAt: firefox, configuration: NSWorkspace.OpenConfiguration())
     }
 
     // MARK: Course downloads

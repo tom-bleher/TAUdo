@@ -1080,3 +1080,26 @@ final class SemesterTests: XCTestCase {
         XCTAssertEqual(AllDay.onTheDay(leadMinutes: [1440, 600, 60], due: morning, day: day), [60])
     }
 }
+
+final class BrowserHostTests: XCTestCase {
+    func testMessages() throws {
+        let pipe = Pipe()
+        pipe.fileHandleForWriting.write(BrowserHost.frame(["auto": true, "submitted": [47015]]))
+        XCTAssertEqual(BrowserHost.read(pipe.fileHandleForReading)?["submitted"] as? [Int], [47015])
+        pipe.fileHandleForWriting.write(Data([0xff, 0xff, 0xff, 0x7f]))
+        XCTAssertNil(BrowserHost.read(pipe.fileHandleForReading), "too long")
+    }
+
+    func testLink() throws {
+        let state = Data(#"{"settings":{"syncKey":"secret"},"courses":[]}"#.utf8)
+        // The key is this install's, whatever the message says.
+        let url = try XCTUnwrap(BrowserHost.link(["base": "https://moodle.tau.ac.il", "auto": true, "partial": true, "submitted": [47015], "key": "x", "courses": ["A": "חשבון & עוד + 1"]], state: state))
+        let p = try XCTUnwrap(MoodleConnect.payload(from: url))
+        XCTAssertEqual(p.key, "secret")
+        XCTAssertEqual(p.submitted, [47015])
+        XCTAssertEqual(p.auto, true); XCTAssertEqual(p.partial, true)
+        XCTAssertEqual(p.courses, ["A": "חשבון & עוד + 1"])
+        XCTAssertFalse(url.absoluteString.contains("%5C/"), "slashes aren't escaped: they'd push a full message over the limit")
+        XCTAssertNil(BrowserHost.link([:], state: Data("{}".utf8)))
+    }
+}

@@ -287,8 +287,16 @@
 "Bring back" = "החזרה לרשימה";
 "Right-click to bring it back" = "לחיצה ימנית כדי להחזיר את הקורס";
 "A new semester is starting. Set its dates and put away the courses you've finished." = "סמסטר חדש מתחיל. כדאי לעדכן את התאריכים ולהעביר הצידה את הקורסים שהסתיימו.";
+"Submissions" = "הגשות";
+"Firefox Extension" = "תוסף Firefox";
+"Install Firefox extension…" = "התקנת תוסף Firefox…";
+"Checks what you've submitted by itself, while you use Moodle in Firefox. Its button also downloads a course page's files." = "בודק מעצמו מה הגשתם, בזמן שאתם משתמשים ב־Moodle ב־Firefox. הכפתור שלו גם מוריד את הקבצים מדף של קורס.";
+"TAUdo's Firefox extension is out of date." = "תוסף Firefox של TAUdo אינו מעודכן.";
+"Submitted something? Open Moodle in Firefox and TAUdo marks it here." = "הגשתם משהו? פתחו את Moodle ב־Firefox ו־TAUdo יסמן את זה כאן.";
 "Google can't alert you on the day of an all-day event, so those reminders are Mac notifications: keep them on." = "יומן Google לא יכול להתריע ביום עצמו על אירוע של יום שלם, ולכן התזכורות האלה מגיעות כהתראות מה־Mac. השאירו אותן פעילות.";
 "Moodle's calendar came without your upcoming deadlines, so TAUdo kept the ones it had. If they were really cancelled, hide them from the list." = "היומן מ־Moodle הגיע בלי המועדים הקרובים שלכם, אז TAUdo שמר את אלה שהיו. אם הם באמת בוטלו, הסתירו אותם מהרשימה.";
 "Now %@ (was %@)" = "עכשיו %@ (היה %@)";
 "No longer listed: %@" = "כבר לא מופיע: %@";
 "It was %@. Check with the university." = "היה %@. כדאי לבדוק מול האוניברסיטה.";
+"Submissions update while you use Moodle in Firefox." = "ההגשות מתעדכנות בזמן שאתם משתמשים ב־Moodle ב־Firefox.";
+"Refresh deadlines from Moodle. Submissions update while you use Moodle in Firefox." = "רענון מועדי ההגשה מ־Moodle. ההגשות מתעדכנות בזמן שאתם משתמשים ב־Moodle ב־Firefox.";

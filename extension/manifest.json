@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "TAUdo",
+  "version": "1.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "icons": {"96": "icon.png"},
+  "action": {"default_title": "__MSG_button__", "default_icon": "icon.png"},
+  "permissions": ["nativeMessaging", "storage"],
+  "content_scripts": [
+    {"matches": ["https://moodle.tau.ac.il/*"], "js": ["gather.js", "page.js", "content.js"], "run_at": "document_idle"}
+  ],
+  "background": {"scripts": ["background.js"]},
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "taudo@tom-bleher.github.io",
+      "strict_min_version": "140.0",
+      "update_url": "https://github.com/tom-bleher/TAUdo/releases/download/extension/updates.json",
+      "data_collection_permissions": {"required": ["websiteContent", "authenticationInfo"]}
+    }
+  }
+}

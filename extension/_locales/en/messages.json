@@ -1,0 +1,32 @@
+{
+  "description": {
+    "message": "Tells TAUdo on this Mac what you've submitted on TAU's Moodle."
+  },
+  "button": {
+    "message": "Sync TAUdo now"
+  },
+  "ask": {
+    "message": "TAUdo: download all files from this course to your course folder?"
+  },
+  "gathering": {
+    "message": "Gathering from Moodle…"
+  },
+  "done": {
+    "message": "Done · TAUdo is up to date"
+  },
+  "noCheck": {
+    "message": "Couldn't check submissions · the rest is in TAUdo"
+  },
+  "files": {
+    "message": "Downloading files {n}/{total}"
+  },
+  "sent": {
+    "message": "{n} files on their way to TAUdo"
+  },
+  "failed": {
+    "message": "Couldn't reach TAUdo · open it and try again"
+  },
+  "setup": {
+    "message": "TAUdo: connect in TAUdo › Settings › Moodle › Firefox extension"
+  }
+}

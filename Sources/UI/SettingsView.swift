@@ -203,11 +203,17 @@ struct MoodleSettings: View {
                 .labelsHidden().fixedSize()
             }
             Rule()
-            Row("Sync Bookmark") {
-                HStack(alignment: .firstTextBaseline) {
-                    Button("Install sync bookmark…") { MoodleConnect.openBookmarkletPage(key: s.syncKey, base: s.moodleBaseURL) }
-                    if let t = model.data.lastStatusCheck { Note(Text("Submissions checked \(t.relative(to: model.now))")) }
+            Row("Submissions") {
+                if let t = model.data.lastStatusCheck { Text("Submissions checked \(t.relative(to: model.now))") } else { Text("Submissions never checked") }
+            }
+            if BrowserHost.firefox != nil {
+                Row("Firefox Extension") {
+                    InstallExtensionButton()
+                    Note("Checks what you've submitted by itself, while you use Moodle in Firefox. Its button also downloads a course page's files.")
                 }
+            }
+            Row("Sync Bookmark") {
+                InstallBookmarkButton()
                 Note("Click the bookmark on Moodle to mark the assignments you've submitted and find each course's Panopto recordings. On a course page it also downloads the course's files.")
             }
             Rule()

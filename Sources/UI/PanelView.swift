@@ -68,7 +68,8 @@ struct PanelView: View {
                 else if let t = model.data.lastSync { Text("Deadlines synced \(t.relative(to: model.now))") }
                 else { Text("Not synced yet") }
                 Text(verbatim: "·").foregroundStyle(.tertiary)
-                Text(model.submissionsStatus).help(Text("Submissions update when you click the TAUdo bookmark on Moodle."))
+                Text(model.submissionsStatus).help(model.data.usesExtension ? Text("Submissions update while you use Moodle in Firefox.")
+                    : Text("Submissions update when you click the TAUdo bookmark on Moodle."))
             }
             .foregroundStyle(.secondary).lineLimit(1)
             if hidden > 0 {
@@ -126,7 +127,8 @@ struct TabActions: View {
         Button { Task { await model.refresh() } } label: {
             if model.syncing { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
         }
-        .disabled(model.syncing).help(Text("Refresh deadlines from Moodle. Submissions update when you click the TAUdo bookmark on Moodle."))
+        .disabled(model.syncing).help(model.data.usesExtension ? Text("Refresh deadlines from Moodle. Submissions update while you use Moodle in Firefox.")
+              : Text("Refresh deadlines from Moodle. Submissions update when you click the TAUdo bookmark on Moodle."))
         .keyboardShortcut("r")
     }
 }
@@ -166,13 +168,15 @@ struct PanelContent: View {
         if !connected { ConnectCard() }
         if let p = model.bookmarkProblem {
             Notice(text: p.text, systemImage: "exclamationmark.triangle.fill", color: .orange) {
-                if p.reinstall { InstallBookmarkButton().controlSize(.small) } else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
+                if p.reinstall { InstallSyncButton().controlSize(.small) } else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
             }
         } else if !model.uncheckedSubmissions.isEmpty {
-            // Submission status comes only from the bookmark: ask for a click once a deadline has passed since the last one.
-            Notice(text: String(localized: "Submitted something? Click the TAUdo bookmark on Moodle to mark it here."),
+            // Submission status comes only from the browser: ask once a deadline has passed since the last check.
+            Notice(text: model.data.usesExtension
+                       ? String(localized: "Submitted something? Open Moodle in Firefox and TAUdo marks it here.")
+                       : String(localized: "Submitted something? Click the TAUdo bookmark on Moodle to mark it here."),
                    systemImage: "tray.and.arrow.up.fill", color: .blue) {
-                if model.data.lastStatusCheck == nil { InstallBookmarkButton().controlSize(.small) }
+                if model.data.lastStatusCheck == nil { InstallSyncButton().controlSize(.small) }
                 else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
             }
         }
@@ -184,6 +188,17 @@ struct PanelContent: View {
         }
         if !model.unlinkedMoodleCourses.isEmpty { LinkCourses() }
     }
+}
+
+struct InstallExtensionButton: View {
+    @Environment(AppModel.self) private var model
+    var body: some View { Button("Install Firefox extension…") { model.installExtension() } }
+}
+
+/// The way of checking submissions you already use.
+struct InstallSyncButton: View {
+    @Environment(AppModel.self) private var model
+    var body: some View { if model.data.usesExtension { InstallExtensionButton() } else { InstallBookmarkButton() } }
 }
 
 struct InstallBookmarkButton: View {

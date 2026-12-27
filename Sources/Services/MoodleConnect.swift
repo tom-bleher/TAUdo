@@ -28,6 +28,10 @@ enum MoodleConnect {
         var v: Int?
         /// Whether this bookmark's version checks submissions at all.
         var checksSubmissions: Bool { (v ?? 1) >= 4 }
+        /// Sent by the browser extension: whether it checked by itself, or you clicked its button. nil from the bookmark.
+        var auto: Bool?
+        /// Only says that the assignment you just handed in is submitted, nothing about the others.
+        var partial: Bool?
         /// Milliseconds after the click when each part of the sync finished (link, submissions, panopto, download).
         var took: [String: Int]?
 

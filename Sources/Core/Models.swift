@@ -341,6 +341,8 @@ struct AppData: Codable, Sendable {
     var moodleCourseNames: [String: String] = [:]
     /// Last time the TAUdo sync bookmarklet reported submission status.
     var lastStatusCheck: Date?
+    /// The browser extension reports submissions by itself: nothing to click.
+    var usesExtension = false
     /// Panopto recordings by Moodle course shortname (sent by the sync bookmark).
     var recordings: [String: [Recording]] = [:]
     /// Moodle event ID → its activity page (sent by the sync bookmark; the export has no links).
@@ -376,6 +378,7 @@ struct AppData: Codable, Sendable {
         ignoredCourseKeys = try c.decodeIfPresent(Set<String>.self, forKey: .ignoredCourseKeys) ?? []
         downloads = try c.decodeIfPresent([DownloadManifest].self, forKey: .downloads) ?? []
         pastCourses = try c.decodeIfPresent([Course].self, forKey: .pastCourses) ?? []
+        usesExtension = try c.decodeIfPresent(Bool.self, forKey: .usesExtension) ?? false
         // States from before the welcome window existed already have courses: don't onboard them again.
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? !courses.isEmpty
         lastStatusCheck = try c.decodeIfPresent(Date.self, forKey: .lastStatusCheck)

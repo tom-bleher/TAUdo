@@ -1,0 +1,32 @@
+{
+  "description": {
+    "message": "מעדכנת את TAUdo שבמחשב הזה במה שהגשתם ב־Moodle של אוניברסיטת תל אביב."
+  },
+  "button": {
+    "message": "סנכרון TAUdo עכשיו"
+  },
+  "ask": {
+    "message": "TAUdo: להוריד את כל הקבצים מהקורס הזה לתיקיית הקורס?"
+  },
+  "gathering": {
+    "message": "אוסף נתונים מ־Moodle…"
+  },
+  "done": {
+    "message": "בוצע · TAUdo מעודכן"
+  },
+  "noCheck": {
+    "message": "לא ניתן לבדוק הגשות · השאר ב־TAUdo"
+  },
+  "files": {
+    "message": "מוריד קבצים {n}/{total}"
+  },
+  "sent": {
+    "message": "{n} קבצים בדרך ל־TAUdo"
+  },
+  "failed": {
+    "message": "אין חיבור ל־TAUdo · פתחו אותו ונסו שוב"
+  },
+  "setup": {
+    "message": "TAUdo: חברו דרך TAUdo › הגדרות › Moodle › תוסף Firefox"
+  }
+}
