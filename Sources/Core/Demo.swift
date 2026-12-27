@@ -34,8 +34,8 @@ enum Demo {
             ev(7, keys[1], "יש להגיש את 'תרגיל בית 7 - קבוצה 4'", at(-5, 12)),
             ev(8, keys[0], "הרצאה 15 - טורי פורייה", at(1, 12)),
         ]
-        d.exams = [MoodleEvent(uid: "arazim-03212130-א-demo", summary: "בחינה סופית מועד א", categories: [keys[0]],
-                               start: at(20, 9), end: at(20, 9))]
+        let exam = MoodleEvent(uid: "arazim-03212130-א-demo", summary: "בחינה סופית מועד א", categories: [keys[0]], start: at(20, 9), end: at(20, 9))
+        d.examsBySemester[Arazim.semester(start: d.settings.semesterStart)] = [exam]
         d.manual = [ManualDeadline(title: "מבחן אמצע", due: at(12, 9), courseID: d.courses[3].id)]
         d.lastSync = now
         d.lastStatusCheck = now

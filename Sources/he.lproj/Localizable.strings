@@ -277,3 +277,8 @@
 "Marked as submitted" = "סומנו כמוגשים";
 "The new bookmark also finds submissions with a due date far ahead. Install it again from Settings › Moodle, and delete the old one." = "הסימנייה החדשה מזהה גם הגשות שהמועד שלהן רחוק. התקינו אותה מחדש בהגדרות › Moodle ומחקו את הישנה.";
 "Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";
+
+/* 0.8 */
+"Now %@ (was %@)" = "עכשיו %@ (היה %@)";
+"No longer listed: %@" = "כבר לא מופיע: %@";
+"It was %@. Check with the university." = "היה %@. כדאי לבדוק מול האוניברסיטה.";

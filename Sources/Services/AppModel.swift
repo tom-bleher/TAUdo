@@ -164,19 +164,18 @@ final class AppModel {
     /// On failure the last known dates stay.
     private func refreshExams() async {
         guard data.settings.fetchExams, data.examsFetched.map({ Date().timeIntervalSince($0) > 86400 }) ?? true else { return }
-        // Every Moodle course in the feed, ignored ones too: which one an exam shows under is decided when listing.
-        let keys = Set(data.courses.compactMap(\.moodleKey)).union(data.events.compactMap(\.courseKey))
-        guard !keys.isEmpty else { return }
-        let url = Arazim.catalogURL(semesterStart: data.settings.semesterStart)
-        do {
-            let (body, resp) = try await MoodleFeed.session.data(from: url)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
-            let exams = try await Task.detached(priority: .utility) { try Arazim.exams(catalog: body, moodleKeys: keys) }.value
-            // The semester changed meanwhile: these are the old one's (the queued refresh fetches the new one).
-            guard Arazim.catalogURL(semesterStart: data.settings.semesterStart) == url else { return }
-            data.exams = exams
+        let current = Arazim.semester(start: data.settings.semesterStart)
+        data.dropOldExams(now: .now)
+        for (semester, keys) in data.examCatalogs(now: .now) {
+            guard let (body, resp) = try? await MoodleFeed.session.data(from: Arazim.catalogURL(semester)),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let fresh = try? await Task.detached(priority: .utility, operation: { try Arazim.exams(catalog: body, moodleKeys: keys) }).value
+            else { continue }
+            // The semester changed meanwhile: the queued refresh fetches the right catalogs.
+            guard Arazim.semester(start: data.settings.semesterStart) == current else { return }
+            announce(data.mergeExams(fresh, semester: semester, keys: keys, now: .now), exams: true)
             data.examsFetched = .now
-        } catch {}
+        }
     }
 
     /// Fetches exam dates now rather than within a day (turned on, or a new semester).
@@ -194,22 +193,29 @@ final class AppModel {
         if result != files { files = result }
     }
 
-    /// Alerts for deadlines Moodle just posted or moved.
-    private func announce(_ c: AppData.FeedChanges) {
+    /// Alerts for deadlines Moodle just posted or moved, or exams whose dates changed.
+    private func announce(_ c: AppData.FeedChanges, exams: Bool = false) {
         guard data.settings.notifications, data.settings.alertChanges else { return }
         let name = { (e: MoodleEvent) in self.data.courseIndex(for: e).map { self.data.courses[$0].name } ?? self.data.courseLabel(e.courseKey) }
-        if c.added.count > 3 {
+        let when = { (e: MoodleEvent) in e.due.medium(time: !e.isAllDay) }
+        if c.added.count > 3, !exams {
             Notifier.post(String(localized: "\(c.added.count) new deadlines on Moodle"),
                           c.added.map { "• \(Classifier.cleanTitle($0.summary)) · \(name($0))" }.joined(separator: "\n"))
         } else {
             for e in c.added {
                 Notifier.post(String(localized: "New: \(Classifier.cleanTitle(e.summary))"),
-                              name(e) + " · " + String(localized: "Due \(e.due.medium(time: !e.isAllDay))"), id: "new." + e.uid)
+                              name(e) + " · " + (exams ? when(e) : String(localized: "Due \(when(e))")), id: "new." + e.uid)
             }
         }
         for m in c.moved {
+            let was = m.from.medium(time: !m.event.isAllDay)
             Notifier.post(String(localized: "Moved: \(Classifier.cleanTitle(m.event.summary))"),
-                          name(m.event) + " · " + String(localized: "Now due \(m.event.due.medium(time: !m.event.isAllDay)) (was \(m.from.medium(time: !m.event.isAllDay)))"), id: "moved." + m.event.uid)
+                          name(m.event) + " · " + (exams ? String(localized: "Now \(when(m.event)) (was \(was))") : String(localized: "Now due \(when(m.event)) (was \(was))")),
+                          id: "moved." + m.event.uid)
+        }
+        for e in c.removed {
+            Notifier.post(String(localized: "No longer listed: \(Classifier.cleanTitle(e.summary))"),
+                          name(e) + " · " + String(localized: "It was \(when(e)). Check with the university."), id: "removed." + e.uid)
         }
     }
 

@@ -35,7 +35,7 @@ struct SettingsView: View {
         // A new start: keep the end in step, and fetch the exams when it's another semester's catalog.
         .onChange(of: model.data.settings.semesterStart) { old, new in
             model.data.settings.fitSemesterEnd()
-            if Arazim.catalogURL(semesterStart: old) != Arazim.catalogURL(semesterStart: new) { model.refetchExams() }
+            if Arazim.semester(start: old) != Arazim.semester(start: new) { model.refetchExams() }
         }
     }
 }

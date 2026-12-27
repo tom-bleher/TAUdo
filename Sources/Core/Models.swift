@@ -314,8 +314,9 @@ struct AppData: Codable, Sendable {
     /// Last successfully fetched Moodle feed (kept so the app works offline).
     var events: [MoodleEvent] = []
     var lastSync: Date?
-    /// Exam dates from Arazim, and when they were last fetched.
-    var exams: [MoodleEvent] = []
+    /// Exam dates from Arazim by semester ("2027a"), and when they were last fetched. The last semester's stay when a new
+    /// one starts: its second sittings (מועד ב) come later.
+    var examsBySemester: [String: [MoodleEvent]] = [:]
     var examsFetched: Date?
     /// Deadlines you submitted (ticked, or reported by Moodle).
     var doneUIDs: Set<String> = []
@@ -344,6 +345,7 @@ struct AppData: Codable, Sendable {
     init(courses: [Course]) { self.courses = courses }
 
     private enum SettingKeys: String, CodingKey { case selfStudy }
+    private enum LegacyKeys: String, CodingKey { case exams }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -355,7 +357,11 @@ struct AppData: Codable, Sendable {
         }
         events = try c.decodeIfPresent([MoodleEvent].self, forKey: .events) ?? []
         lastSync = try c.decodeIfPresent(Date.self, forKey: .lastSync)
-        exams = try c.decodeIfPresent([MoodleEvent].self, forKey: .exams) ?? []
+        examsBySemester = try c.decodeIfPresent([String: [MoodleEvent]].self, forKey: .examsBySemester) ?? [:]
+        // Before 0.8 there was one list, of the semester in Settings.
+        if let old = try d.container(keyedBy: LegacyKeys.self).decodeIfPresent([MoodleEvent].self, forKey: .exams), !old.isEmpty {
+            examsBySemester[Arazim.semester(start: settings.semesterStart)] = old
+        }
         examsFetched = try c.decodeIfPresent(Date.self, forKey: .examsFetched)
         doneUIDs = try c.decodeIfPresent(Set<String>.self, forKey: .doneUIDs) ?? []
         submittedIDs = try c.decodeIfPresent(Set<Int>.self, forKey: .submittedIDs) ?? []

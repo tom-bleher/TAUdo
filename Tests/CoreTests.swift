@@ -537,7 +537,7 @@ final class ExamTabTests: XCTestCase {
     func testExamsKeptOutOfDue() {
         var d = AppData(courses: [])
         let now = Settings.day(2026, 11, 24)
-        d.exams = [MoodleEvent(uid: "arazim-1", summary: "בחינה מועד א", start: now + 86400, end: now + 86400)]
+        d.examsBySemester["2027a"] = [MoodleEvent(uid: "arazim-1", summary: "בחינה מועד א", start: now + 86400, end: now + 86400)]
         d.events = [MoodleEvent(uid: "hw", summary: "יש להגיש את 'תרגיל בית 1'", start: now + 2 * 86400, end: now + 2 * 86400)]
         XCTAssertEqual(d.deadlines().map(\.id), ["arazim-1", "hw"], "reminders and calendar still get exams")
         XCTAssertEqual(d.dueDeadlines().map(\.id), ["hw"])
@@ -555,7 +555,7 @@ final class ExamTabTests: XCTestCase {
     func testEveryArazimEventIsAnExam() throws {
         let catalog = #"{"03211100": {"exams": [{"moed": "מ", "date": "14/05/2027", "hour": "09:00", "type": "בחינת ביניים"}]}}"#
         var d = AppData(courses: [])
-        d.exams = try Arazim.exams(catalog: Data(catalog.utf8), moodleKeys: ["0321110001 - Algebra"])
+        d.examsBySemester["2027a"] = try Arazim.exams(catalog: Data(catalog.utf8), moodleKeys: ["0321110001 - Algebra"]).flatMap(\.value)
         XCTAssertEqual(d.exams.map(\.summary), ["בחינת ביניים מועד מ"])
         XCTAssertEqual(d.deadlines().map(\.isExam), [true])
         XCTAssertEqual(d.dueDeadlines(), [])
@@ -790,8 +790,8 @@ final class DownloadSafetyTests: XCTestCase {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = ICS.defaultTimeZone
         let oct = cal.date(from: DateComponents(year: 2026, month: 10, day: 18))!
         let mar = cal.date(from: DateComponents(year: 2027, month: 3, day: 14))!
-        XCTAssertEqual(Arazim.catalogURL(semesterStart: oct).lastPathComponent, "courses-2027a.json")
-        XCTAssertEqual(Arazim.catalogURL(semesterStart: mar).lastPathComponent, "courses-2027b.json")
+        XCTAssertEqual(Arazim.catalogURL(Arazim.semester(start: oct)).lastPathComponent, "courses-2027a.json")
+        XCTAssertEqual(Arazim.catalogURL(Arazim.semester(start: mar)).lastPathComponent, "courses-2027b.json")
         XCTAssertEqual(Arazim.courseNumber(moodleKey: "0366110001 - חשבון"), "03661100")
         XCTAssertNil(Arazim.courseNumber(moodleKey: "General"))
 
@@ -799,13 +799,15 @@ final class DownloadSafetyTests: XCTestCase {
         let json = #"{"03661100": {"name": "x", "exams": [{"moed": "א", "date": "08/03/2027", "hour": "09:00", "type": "בחינה סופית"},"#
             + #"{"moed": "א", "date": "23/11/2026", "hour": "08:00", "type": "בחינת ביניים"},"#
             + #"{"moed": "ב", "date": "02/04/2027", "hour": "", "type": ""}]}, "03211100": {"name": "y"}}"#
-        let ex = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0321110001 - אלגברה"])
+        let found = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0321110001 - אלגברה"])
+        XCTAssertEqual(Array(found.keys), ["0366110001 - חשבון"], "a course without exams is left out")
+        let ex = found["0366110001 - חשבון"]!
         XCTAssertEqual(ex.map(\.uid), ["arazim-03661100-א-2027-03-08", "arazim-03661100-א-2026-11-23", "arazim-03661100-ב-2027-04-02"])
         XCTAssertEqual(ex[0].due, cal.date(from: DateComponents(year: 2027, month: 3, day: 8, hour: 9)))
         XCTAssertEqual(ex[0].courseKey, "0366110001 - חשבון")
         // Two Moodle groups of one course: listed once, under the group you track.
         var g = AppData(courses: [])
-        g.exams = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0366110002 - חשבון"])
+        g.examsBySemester["2027a"] = try Arazim.exams(catalog: Data(json.utf8), moodleKeys: ["0366110001 - חשבון", "0366110002 - חשבון"]).sorted { $0.key < $1.key }.flatMap(\.value)
         XCTAssertEqual(g.exams.count, 6)
         XCTAssertEqual(Set(g.deadlines().compactMap(\.event.courseKey)), ["0366110001 - חשבון"])
         g.addCourse(fromMoodle: "0366110002 - חשבון")
@@ -819,7 +821,7 @@ final class DownloadSafetyTests: XCTestCase {
         XCTAssertEqual(ex[2].due, cal.date(from: DateComponents(year: 2027, month: 4, day: 2, hour: 23, minute: 59, second: 59)))
 
         var d = AppData(courses: [])
-        d.exams = ex
+        d.examsBySemester["2027a"] = ex
         d.ignoredCourseKeys = ["0366110001 - חשבון"]
         XCTAssertTrue(d.deadlines().isEmpty)
         // Turning Arazim off hides its exams without forgetting them.
@@ -935,4 +937,65 @@ final class LangTests: XCTestCase {
         XCTAssert(Lang.joined("אלגברה לינארית", "13 Dec at 23:59").hasPrefix("\u{200F}"))
         XCTAssert(Lang.joined("Linear Algebra", "13 Dec at 23:59").hasPrefix("\u{200E}"))
     }
+}
+
+/// Changing semesters, faulty calendars and moved exams must not lose anything you still need.
+final class SemesterTests: XCTestCase {
+    let day = 86400.0
+    let key = "0366110001 - חשבון"
+    let now = Settings.day(2027, 1, 31)
+
+    func exam(_ moed: String, _ at: Date, key: String? = nil) -> MoodleEvent {
+        MoodleEvent(uid: "arazim-03661100-\(moed)-\(Int(at.timeIntervalSince1970 / day))", summary: "בחינה סופית מועד \(moed)",
+                    categories: [key ?? self.key], start: at, end: at)
+    }
+    func homework(_ n: Int, _ at: Date) -> MoodleEvent {
+        MoodleEvent(uid: "\(n)@moodle.tau.ac.il", summary: "יש להגיש את 'תרגיל בית \(n)'", categories: [key], start: at, end: at)
+    }
+    /// Fall 2026–27 with one course, its two exams (מועד ב after spring starts) and a homework.
+    func fall() -> AppData {
+        var d = AppData(courses: [])
+        d.addCourse(fromMoodle: key)
+        d.events = [homework(3, now + 2 * day)]
+        d.examsBySemester["2027a"] = [exam("א", Settings.day(2027, 2, 7)), exam("ב", Settings.day(2027, 4, 2))]
+        return d
+    }
+
+    /// Putting a course away before the semester's name changes (midway, or for the summer semester) keeps its exams too.
+    func testMergeExams() {
+        var d = fall()
+        let a = d.exams[0], b = d.exams[1], moved = exam("א", Settings.day(2027, 2, 9))
+        XCTAssertEqual(d.mergeExams([:], semester: "2027a", keys: [key], now: now), .init())
+        XCTAssertEqual(d.exams, [a, b], "a catalog without the course doesn't erase its dates")
+        var c = d.mergeExams([key: [moved, b]], semester: "2027a", keys: [key], now: now)
+        XCTAssertEqual(c, .init(moved: [.init(event: moved, from: a.due)]))
+        XCTAssertEqual(d.exams, [moved, b])
+        c = d.mergeExams([key: [moved]], semester: "2027a", keys: [key], now: now)
+        XCTAssertEqual(c, .init(removed: [b]))
+        c = d.mergeExams([key: [moved, b]], semester: "2027a", keys: [key], now: now)
+        XCTAssertEqual(c, .init(added: [b]))
+        XCTAssertEqual(d.mergeExams([key: [moved, b]], semester: "2027a", keys: [key], now: now), .init())
+        // A hidden exam stays hidden when it moves, and a past one says nothing.
+        d.hiddenUIDs = [moved.uid]
+        XCTAssertEqual(d.mergeExams([key: [a, b]], semester: "2027a", keys: [key], now: now), .init())
+        XCTAssertTrue(d.hiddenUIDs.contains(a.uid))
+        XCTAssertEqual(d.mergeExams([key: [exam("א", Settings.day(2027, 2, 8)), b]], semester: "2027a", keys: [key], now: Settings.day(2027, 2, 20)), .init())
+        // A course's first exams aren't news; two groups of one course give one alert.
+        var g = AppData(courses: [])
+        let other = "0366110002 - חשבון"
+        XCTAssertEqual(g.mergeExams([key: [a], other: [exam("א", a.start, key: other)]], semester: "2027a", keys: [key, other], now: now), .init())
+        XCTAssertEqual(g.mergeExams([key: [moved], other: [exam("א", moved.start, key: other)]], semester: "2027a", keys: [key, other], now: now).moved.count, 1)
+    }
+
+    func testOldStateKeepsItsExams() throws {
+        let raw = #"{"settings":{"semesterStart":"2026-10-17T21:00:00Z"},"courses":[],"exams":[{"uid":"arazim-1","summary":"בחינה","description":"","categories":[],"start":"2027-02-07T07:00:00Z","end":"2027-02-07T07:00:00Z","isAllDay":false}]}"#
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+        let d = try dec.decode(AppData.self, from: Data(raw.utf8))
+        XCTAssertEqual(d.examsBySemester["2027a"]?.map(\.uid), ["arazim-1"])
+        let back = try dec.decode(AppData.self, from: enc.encode(d))
+        XCTAssertEqual(back.examsBySemester, d.examsBySemester)
+    }
+
+    /// Google can't hold alerts after midnight of the day itself: those are TAUdo's.
 }

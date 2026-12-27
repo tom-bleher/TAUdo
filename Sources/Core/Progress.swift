@@ -114,11 +114,14 @@ extension AppData {
 
     /// What changed in a feed refresh, for alerts.
     struct FeedChanges: Equatable {
+        /// An event and when it was due before.
+        struct Move: Equatable { var event: MoodleEvent; var from: Date }
         /// Upcoming deadlines that weren't in the feed before.
         var added: [MoodleEvent] = []
-        /// Upcoming deadlines whose due time changed: (event, old due).
-        var moved: [(event: MoodleEvent, from: Date)] = []
-        static func == (a: Self, b: Self) -> Bool { a.added == b.added && a.moved.map(\.event) == b.moved.map(\.event) }
+        /// Upcoming deadlines whose due time changed.
+        var moved: [Move] = []
+        /// Upcoming exams that are no longer listed.
+        var removed: [MoodleEvent] = []
     }
 
     /// Moodle's export only looks back a few days, so keep earlier events from this semester:
@@ -134,7 +137,7 @@ extension AppData {
             for e in fresh where e.due > now && Classifier.isProblemSet(summary: e.summary, description: e.description)
                 && !(e.courseKey.map(ignored.contains) ?? false) {
                 if let o = old[e.uid] {
-                    if abs(o.due.timeIntervalSince(e.due)) > 60 { changes.moved.append((e, o.due)) }
+                    if abs(o.due.timeIntervalSince(e.due)) > 60 { changes.moved.append(.init(event: e, from: o.due)) }
                 } else {
                     changes.added.append(e)
                 }
