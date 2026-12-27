@@ -141,9 +141,14 @@ final class AppModel {
             if !url.isEmpty {
                 do {
                     let events = try await MoodleFeed.fetch(url)
-                    announce(data.mergeFeed(events, now: .now))
-                    data.lastSync = .now
-                    feedError = nil
+                    if data.losesDeadlines(events, now: .now) {
+                        feedError = String(localized: "Moodle's calendar came without your upcoming deadlines, so TAUdo kept the ones it had. If they were really cancelled, hide them from the list.")
+                        feedNeedsReconnect = false
+                    } else {
+                        announce(data.mergeFeed(events, now: .now))
+                        data.lastSync = .now
+                        feedError = nil
+                    }
                 } catch {
                     feedError = error.localizedDescription
                     feedNeedsReconnect = error is MoodleFeed.FeedError

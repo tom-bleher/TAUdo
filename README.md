@@ -56,6 +56,7 @@ A macOS menu bar companion for Tel Aviv University students. It shows your Moodl
 | Course files | Moodle's *Download course content* zip if the course allows it. Otherwise `core_courseformat_get_state`, which gives files as `mod/resource/view.php?redirect=1` and folders as `download_folder.php` zips, plus files linked in section text | A click on the bookmark on the course page |
 
 Some details:
+- If Moodle's calendar arrives without any of your upcoming deadlines, TAUdo keeps the ones it had and says so.
 - Homework deadlines are matched to cubes by course and number (`תרגיל בית 3`, `הגשת שיעורי בית 3`, `HW 3`, `Problem Set 3`, …). Handing in any deadline of a number (e.g. the regular box or a late one) fills its cube.
 - The iCal export has no submission status, so the footer shows both when deadlines last synced and when the bookmark last checked submissions. Once a deadline passes after that check, the panel asks you to click the bookmark. If a check fails, TAUdo says so and changes nothing.
 - Moodle courses are linked to your courses by name, or by the TAU course code if it appears in the course's files.

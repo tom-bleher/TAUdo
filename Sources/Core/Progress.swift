@@ -124,6 +124,15 @@ extension AppData {
         var removed: [MoodleEvent] = []
     }
 
+    /// Whether a calendar from Moodle has nothing ahead and doesn't mention upcoming deadlines TAUdo knows: more likely a
+    /// fault than every one of them deleted at once, and merging it would delete them here and in your calendar.
+    /// (Deadlines you hide don't count, which is the way out if they really are gone.)
+    func losesDeadlines(_ fresh: [MoodleEvent], now: Date) -> Bool {
+        guard !fresh.contains(where: { $0.end > now }) else { return false }
+        let ids = Set(fresh.map(\.uid)).union(hiddenUIDs)
+        return problemSets.contains { $0.end > now && !ids.contains($0.uid) }
+    }
+
     /// Moodle's export only looks back a few days, so keep earlier events from this semester:
     /// past homework stays linked to its cube and the class marker stays put. A past event missing from the part of
     /// the past the feed still covers (from its earliest event on) was deleted or replaced (e.g. by an extension): dropped.

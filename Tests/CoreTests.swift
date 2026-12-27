@@ -987,6 +987,18 @@ final class SemesterTests: XCTestCase {
         XCTAssertEqual(g.mergeExams([key: [moved], other: [exam("א", moved.start, key: other)]], semester: "2027a", keys: [key, other], now: now).moved.count, 1)
     }
 
+    func testEmptyFeedKeepsDeadlines() {
+        var d = fall()
+        XCTAssertTrue(d.losesDeadlines([], now: now))
+        XCTAssertTrue(d.losesDeadlines([homework(1, now - 3 * day)], now: now), "only past events")
+        XCTAssertFalse(d.losesDeadlines([homework(4, now + 9 * day)], now: now), "one was replaced: believable")
+        XCTAssertFalse(d.losesDeadlines([homework(3, now - day)], now: now), "moved into the past")
+        XCTAssertFalse(AppData(courses: []).losesDeadlines([], now: now), "a new account with nothing yet")
+        XCTAssertFalse(d.losesDeadlines([], now: now + 5 * day), "nothing was ahead")
+        d.hiddenUIDs = Set(d.events.map(\.uid))
+        XCTAssertFalse(d.losesDeadlines([], now: now), "hiding them is the way out")
+    }
+
     func testOldStateKeepsItsExams() throws {
         let raw = #"{"settings":{"semesterStart":"2026-10-17T21:00:00Z"},"courses":[],"exams":[{"uid":"arazim-1","summary":"בחינה","description":"","categories":[],"start":"2027-02-07T07:00:00Z","end":"2027-02-07T07:00:00Z","isAllDay":false}]}"#
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601

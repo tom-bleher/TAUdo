@@ -279,6 +279,7 @@
 "Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";
 
 /* 0.8 */
+"Moodle's calendar came without your upcoming deadlines, so TAUdo kept the ones it had. If they were really cancelled, hide them from the list." = "היומן מ־Moodle הגיע בלי המועדים הקרובים שלכם, אז TAUdo שמר את אלה שהיו. אם הם באמת בוטלו, הסתירו אותם מהרשימה.";
 "Now %@ (was %@)" = "עכשיו %@ (היה %@)";
 "No longer listed: %@" = "כבר לא מופיע: %@";
 "It was %@. Check with the university." = "היה %@. כדאי לבדוק מול האוניברסיטה.";
