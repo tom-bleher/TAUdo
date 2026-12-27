@@ -24,6 +24,8 @@ targets:
       - Sources
       - path: assets/AppIcon.icns
         buildPhase: resources
+      - &scripts {path: extension/gather.js, buildPhase: resources}
+      - &page {path: extension/page.js, buildPhase: resources}
     dependencies:
       - package: Sparkle
         product: Sparkle
@@ -53,7 +55,7 @@ targets:
   TAUdoTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests, Sources/Core, Sources/Services/MoodleFeed.swift, Sources/Services/MoodleConnect.swift, Sources/UI/Logo.swift, Sources/Services/Lang.swift, Sources/Services/DownloadMover.swift]
+    sources: [Tests, Sources/Core, Sources/Services/MoodleFeed.swift, Sources/Services/MoodleConnect.swift, Sources/UI/Logo.swift, Sources/Services/Lang.swift, Sources/Services/DownloadMover.swift, *scripts, *page]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
