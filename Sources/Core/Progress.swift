@@ -33,9 +33,9 @@ extension AppData {
             .filter { Classifier.isProblemSet(summary: $0.summary, description: $0.description) }
     }
 
-    /// Moodle courses in the feed (each Moodle course is one CATEGORIES value), excluding ignored ones.
+    /// Moodle courses in the feed (each Moodle course is one CATEGORIES value), excluding ignored and past ones.
     var moodleCourseKeys: [String] {
-        Set(events.compactMap(\.courseKey)).subtracting(ignoredCourseKeys).sorted()
+        Set(events.compactMap(\.courseKey)).subtracting(ignoredCourseKeys).subtracting(pastCourseKeys).sorted()
     }
 
     /// A new tracked course for a Moodle course, already linked, named like Moodle names it.
@@ -73,7 +73,7 @@ extension AppData {
             for (i, e) in homeworkEvents(course: ci) { linked[e.uid] = (ci, hw, i) }
         }
         // An exam is listed under each Moodle group of its course: keep the one you track, else the first one shown.
-        let tracked = Set(courses.compactMap(\.moodleKey))
+        let tracked = Set((courses + pastCourses).compactMap(\.moodleKey))
         let shown = settings.fetchExams ? self.exams.filter { !($0.courseKey.map(ignoredCourseKeys.contains) ?? false) } : []
         let isTracked = { (e: MoodleEvent) in e.courseKey.map(tracked.contains) ?? false }
         var examUIDs = Set<String>()
@@ -87,7 +87,8 @@ extension AppData {
             return Deadline(event: e, courseIndex: courseIndex(for: e), cell: nil, isDone: doneUIDs.contains(e.uid))
         }
         let own = manual.map { m in
-            Deadline(event: MoodleEvent(uid: m.uid, summary: m.title, start: m.due, end: m.due),
+            // A past course isn't in the list any more: name it, or the deadline would show under "Other".
+            Deadline(event: MoodleEvent(uid: m.uid, summary: m.title, categories: pastCourses.filter { $0.id == m.courseID }.map(\.name), start: m.due, end: m.due),
                      courseIndex: courses.firstIndex { $0.id == m.courseID }, cell: nil, isDone: doneUIDs.contains(m.uid))
         }
         return (moodle + own).sorted { $0.due < $1.due }

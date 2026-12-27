@@ -25,6 +25,9 @@ enum Snapshot {
         busy.events.append(MoodleEvent(uid: "9100@moodle.tau.ac.il", summary: "יש להגיש את 'תרגיל בית 5'", categories: [other],
                                        start: .now.addingTimeInterval(86400), end: .now.addingTimeInterval(86400)))
         busy.ignoredCourseKeys = [other]
+        // And a semester that's over, with a course put away.
+        busy.pastCourses = [.standard("פיזיקה קלאסית 1")]
+        busy.settings.semesterStart = .now.addingTimeInterval(-300 * 86400)
         let savedDone = UserDefaults.standard.object(forKey: "panelShowsDone")
         UserDefaults.standard.set(true, forKey: "panelShowsDone")
         render(PanelView(adding: true), model: AppModel(data: busy, persist: false), width: PanelView.width,
@@ -39,6 +42,8 @@ enum Snapshot {
         pane("menubar", MenuBarSettings())
         pane("moodle", MoodleSettings())
         pane("courses", CoursesSettings())
+        render(CoursesSettings(), model: AppModel(data: busy, persist: false), width: w, to: dir.appendingPathComponent("settings-courses-past\(suffix).png"), dark: dark)
+        render(NewSemester(), model: model, width: 440, to: dir.appendingPathComponent("new-semester\(suffix).png"), dark: dark)
         pane("exams", ExamsSettings())
         pane("notifications", NotificationSettings())
         pane("calendar", CalendarSettings())

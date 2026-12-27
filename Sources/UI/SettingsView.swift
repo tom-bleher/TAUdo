@@ -75,6 +75,7 @@ struct GeneralSettings: View {
                 }
                 .fixedSize().tauDates()
                 Note("These dates set where the class marker is in each course.")
+                Button("New semester…") { model.startingSemester = true }
             }
             Row("Self-study") {
                 Toggle("Let courses be self-study", isOn: $m.data.settings.selfStudy)
@@ -86,12 +87,58 @@ struct GeneralSettings: View {
                 Note("Everything TAUdo knows stays in one file on this Mac.")
             }
         }
+        .sheet(isPresented: $m.startingSemester) { NewSemester() }
     }
 }
 
 private extension View {
     /// Days on TAU's calendar: abroad, midnight in Israel would show as the day before.
     func tauDates() -> some View { environment(\.timeZone, ICS.defaultTimeZone) }
+}
+
+/// Starts a semester: its dates, and which courses you've finished.
+struct NewSemester: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var semester = Settings()
+    @State private var finished: Set<UUID> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("New Semester").font(.headline)
+            HStack(spacing: 18) {
+                DatePicker("Starts", selection: $semester.semesterStart, displayedComponents: .date)
+                DatePicker("Ends", selection: $semester.semesterEnd, in: semester.semesterStart..., displayedComponents: .date)
+            }
+            .fixedSize().tauDates()
+            .onChange(of: semester.semesterStart) { semester.fitSemesterEnd() }
+            if !model.data.courses.isEmpty {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Finished Courses").fontWeight(.semibold)
+                    ForEach(model.data.courses) { c in
+                        Toggle(c.name, isOn: Binding(get: { finished.contains(c.id) },
+                                                     set: { if $0 { finished.insert(c.id) } else { finished.remove(c.id) } }))
+                    }
+                    Note("They move to Past Courses with their progress. Their remaining exams stay in the list.")
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Start Semester") {
+                    model.start(Semester(start: semester.semesterStart, end: semester.semesterEnd), archiving: finished)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20).frame(width: 440)
+        .onAppear {
+            let next = model.data.nextSemester
+            semester.semesterStart = next.start; semester.semesterEnd = next.end
+            finished = Set(model.data.courses.map(\.id))
+        }
+    }
 }
 
 // MARK: Menu bar
@@ -394,6 +441,21 @@ struct CoursesSettings: View {
                             .fill(Color.accentColor.opacity(c.id == selected ? 0.2 : 0)).padding(.horizontal, 6))
                     }
                     .onMove { model.data.courses.move(fromOffsets: $0, toOffset: $1) }
+                    if !model.data.pastCourses.isEmpty {
+                        Text("Past Courses").font(.caption).foregroundStyle(.secondary).padding(.top, 8).listRowSeparator(.hidden)
+                        ForEach(model.data.pastCourses) { c in
+                            Text(c.name).lineLimit(1).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 3)
+                                .contentShape(Rectangle())
+                                .contextMenu {
+                                    Button("Bring back") { model.data.restore(c.id); selection = c.id }
+                                    Button("Delete course", role: .destructive) { deleting = c }
+                                }
+                                .help(Text("Right-click to bring it back"))
+                                .listRowSeparator(.hidden)
+                        }
+                    }
                 }
                 .listStyle(.plain).scrollContentBackground(.hidden).padding(.top, 6)
                 Divider()
@@ -426,6 +488,7 @@ struct CoursesSettings: View {
         .confirmationDialog(Text("Delete “\(deleting?.name ?? "")”?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Delete course", role: .destructive) {
                 model.data.courses.removeAll { $0.id == deleting?.id }
+                model.data.pastCourses.removeAll { $0.id == deleting?.id }
                 selection = nil
             }
         } message: { Text("Its progress cubes are deleted too. Moodle deadlines stay.") }

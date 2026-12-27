@@ -146,8 +146,8 @@ struct Settings: Codable, Hashable, Sendable {
     var exportURL: String = ""
     /// The current academic year lives at the root; past years move to /<year>.
     var moodleBaseURL: String = "https://moodle.tau.ac.il"
-    var semesterStart: Date = Settings.day(2026, 10, 18)
-    var semesterEnd: Date = Settings.day(2027, 1, 17)
+    var semesterStart: Date = Semester.known[0].start
+    var semesterEnd: Date = Semester.known[0].end
     var refreshMinutes: Int = 60
     var calendarSync: Bool = false
     var calendarName: String = "Moodle"
@@ -189,10 +189,14 @@ struct Settings: Codable, Hashable, Sendable {
     /// After the semester's start moves: keep the end within one semester of it (after it, at most 20 weeks on),
     /// else guess a 13-week TAU semester. So moving the start to another semester moves the end along.
     mutating func fitSemesterEnd(maxWeeks: Int = 20) {
+        if semesterEnd <= semesterStart || semesterEnd > Self.weeks(maxWeeks, after: semesterStart) {
+            semesterEnd = Self.weeks(13, after: semesterStart)
+        }
+    }
+
+    static func weeks(_ n: Int, after date: Date) -> Date {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = ICS.defaultTimeZone
-        let start = semesterStart
-        let weeks = { (n: Int) in cal.date(byAdding: .weekOfYear, value: n, to: start)! }
-        if semesterEnd <= semesterStart || semesterEnd > weeks(maxWeeks) { semesterEnd = weeks(13) }
+        return cal.date(byAdding: .weekOfYear, value: n, to: date)!
     }
 
     init(from d: Decoder) throws {
@@ -260,7 +264,7 @@ extension AppData {
     /// Display name for a Moodle course key: the linked course, else Moodle's full name, else the key.
     func courseLabel(_ key: String?) -> String {
         guard let key else { return String(localized: "Other") }
-        return courses.first { $0.moodleKey == key }?.name ?? Self.readableName(moodleCourseNames[key] ?? key)
+        return (courses + pastCourses).first { $0.moodleKey == key }?.name ?? Self.readableName(moodleCourseNames[key] ?? key)
     }
 
     /// Significant words of a course name for matching: words of 3+ letters plus anything with a digit
@@ -327,6 +331,8 @@ struct AppData: Codable, Sendable {
     var manual: [ManualDeadline] = []
     /// Moodle courses you said aren't yours: their deadlines are ignored.
     var ignoredCourseKeys: Set<String> = []
+    /// Courses of earlier semesters, with their progress.
+    var pastCourses: [Course] = []
     /// Finished the welcome window.
     var onboarded = false
     /// Course downloads whose files may still arrive in ~/Downloads.
@@ -369,6 +375,7 @@ struct AppData: Codable, Sendable {
         manual = try c.decodeIfPresent([ManualDeadline].self, forKey: .manual) ?? []
         ignoredCourseKeys = try c.decodeIfPresent(Set<String>.self, forKey: .ignoredCourseKeys) ?? []
         downloads = try c.decodeIfPresent([DownloadManifest].self, forKey: .downloads) ?? []
+        pastCourses = try c.decodeIfPresent([Course].self, forKey: .pastCourses) ?? []
         // States from before the welcome window existed already have courses: don't onboard them again.
         onboarded = try c.decodeIfPresent(Bool.self, forKey: .onboarded) ?? !courses.isEmpty
         lastStatusCheck = try c.decodeIfPresent(Date.self, forKey: .lastStatusCheck)

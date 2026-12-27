@@ -176,10 +176,10 @@ struct PanelContent: View {
                 else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
             }
         }
-        if model.now > model.data.settings.semesterEnd.addingTimeInterval(14 * 86400) {
-            Notice(text: String(localized: "The semester in Settings has ended. Set the new semester's dates so the class markers stay right."),
+        if model.data.isNewSemesterDue(now: model.now) {
+            Notice(text: String(localized: "A new semester is starting. Set its dates and put away the courses you've finished."),
                    systemImage: "calendar.badge.exclamationmark", color: .blue) {
-                Button("Settings…") { SettingsTab.general.open(openSettings) }.controlSize(.small)
+                Button("New semester…") { SettingsTab.general.open(openSettings); model.startingSemester = true }.controlSize(.small)
             }
         }
         if !model.unlinkedMoodleCourses.isEmpty { LinkCourses() }

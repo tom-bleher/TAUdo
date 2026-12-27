@@ -553,9 +553,14 @@ final class AppModel {
         d.courseIndex.flatMap { data.courses.indices.contains($0) ? data.courses[$0].name : nil } ?? data.courseLabel(d.event.courseKey)
     }
 
-    /// Moodle courses with deadlines that aren't linked to a tracker course yet.
-    var unlinkedMoodleCourses: [String] {
-        Set(deadlines.filter { $0.courseIndex == nil && !$0.isExtra }.compactMap(\.event.courseKey)).sorted()
+    var unlinkedMoodleCourses: [String] { data.unlinkedCourseKeys }
+
+    /// Set to show the "New Semester" sheet in Settings › General.
+    var startingSemester = false
+
+    func start(_ s: Semester, archiving finished: Set<UUID>) {
+        data.start(s, archiving: finished)
+        push()
     }
 
     func addCourse(fromMoodle key: String) {

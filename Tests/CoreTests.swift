@@ -961,7 +961,67 @@ final class SemesterTests: XCTestCase {
         return d
     }
 
+    func testNextSemester() {
+        let fall = Semester.known[0]
+        XCTAssertEqual(Semester.next(after: fall.start).start, Settings.day(2027, 3, 9))
+        XCTAssertEqual(Semester.next(after: fall.start + 7 * day).start, Settings.day(2027, 3, 9), "a start set a week late")
+        let later = Semester.next(after: Settings.day(2027, 3, 9))
+        XCTAssertEqual(Arazim.semester(start: later.start), "2028a", "past the known ones: a guess in the right semester")
+        XCTAssertGreaterThan(later.end, later.start)
+        XCTAssertFalse(self.fall().isNewSemesterDue(now: Settings.day(2027, 2, 20)), "still exams")
+        XCTAssertTrue(self.fall().isNewSemesterDue(now: Settings.day(2027, 3, 3)))
+    }
+
+    func testExamsSurviveNewSemester() {
+        var d = fall()
+        let course = d.courses[0].id
+        d.courses[0].tracks[0].cells[0] = .done
+        d.setDone(d.deadlines().first { !$0.isExtra }!, true)
+        d.start(.next(after: d.settings.semesterStart), archiving: [course])
+        d.dropOldExams(now: now)
+        XCTAssertEqual(d.deadlines().filter { $0.isExam }.count, 2, "fall's exams stay")
+        // Both catalogs are asked: spring's has nothing for the course, fall's still counts.
+        XCTAssertEqual(d.examCatalogs(now: now).map(\.semester), ["2027a"], "no spring courses yet")
+        d.addCourse(fromMoodle: "0366120001 - חשבון 2")
+        XCTAssertEqual(d.examCatalogs(now: now).map(\.semester), ["2027b", "2027a"])
+        XCTAssertEqual(d.examCatalogs(now: now).map(\.keys), [["0366120001 - חשבון 2"], [key]])
+        XCTAssertEqual(d.mergeExams([:], semester: "2027b", keys: ["0366120001 - חשבון 2"], now: now), .init())
+        XCTAssertEqual(d.exams.count, 2)
+        // The finished course: out of the list, named, not asked about, its late homework still done.
+        XCTAssertEqual(d.courses.map(\.moodleKey), ["0366120001 - חשבון 2"])
+        XCTAssertEqual(d.unlinkedCourseKeys, [])
+        XCTAssertEqual(d.courseLabel(key), "חשבון")
+        XCTAssertTrue(d.deadlines().first { !$0.isExtra }!.isDone)
+        // Once they're over, fall's are forgotten.
+        d.dropOldExams(now: Settings.day(2027, 4, 5))
+        XCTAssertEqual(d.exams.count, 2, "kept as history while spring runs")
+        d.settings.semesterStart = Settings.day(2027, 10, 31)
+        d.dropOldExams(now: Settings.day(2027, 11, 5))
+        XCTAssertTrue(d.exams.isEmpty)
+        d.restore(course)
+        XCTAssertEqual(d.courses.last?.tracks[0].cells[0], .done)
+        XCTAssertTrue(d.pastCourses.isEmpty)
+    }
+
     /// Putting a course away before the semester's name changes (midway, or for the summer semester) keeps its exams too.
+    func testExamsSurviveArchivingWithinSemester() {
+        var d = fall()
+        let both = d.exams
+        d.addCourse(fromMoodle: "0366120001 - חשבון 2")
+        d.manual = [ManualDeadline(title: "מבחן בעל פה", due: now + 9 * day, courseID: d.courses[0].id)]
+        d.start(Semester(start: d.settings.semesterStart, end: d.settings.semesterEnd), archiving: [d.courses[0].id])
+        let c = d.examCatalogs(now: now)
+        XCTAssertEqual(c.map(\.semester), ["2027a"])
+        XCTAssertEqual(c[0].keys, [key, "0366120001 - חשבון 2"])
+        XCTAssertEqual(d.mergeExams([key: both], semester: "2027a", keys: c[0].keys, now: now), .init())
+        XCTAssertEqual(d.exams, both)
+        XCTAssertEqual(d.courseLabel(d.deadlines().first(where: \.isManual)?.event.courseKey), "חשבון", "your own exam keeps its course")
+        // A start set to the wrong year, then put right.
+        d.settings.semesterStart = Settings.day(2025, 10, 18)
+        d.dropOldExams(now: now)
+        XCTAssertEqual(d.exams, both)
+    }
+
     func testMergeExams() {
         var d = fall()
         let a = d.exams[0], b = d.exams[1], moved = exam("א", Settings.day(2027, 2, 9))
@@ -1003,10 +1063,12 @@ final class SemesterTests: XCTestCase {
         let raw = #"{"settings":{"semesterStart":"2026-10-17T21:00:00Z"},"courses":[],"exams":[{"uid":"arazim-1","summary":"בחינה","description":"","categories":[],"start":"2027-02-07T07:00:00Z","end":"2027-02-07T07:00:00Z","isAllDay":false}]}"#
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
-        let d = try dec.decode(AppData.self, from: Data(raw.utf8))
+        var d = try dec.decode(AppData.self, from: Data(raw.utf8))
         XCTAssertEqual(d.examsBySemester["2027a"]?.map(\.uid), ["arazim-1"])
+        d.pastCourses = [.standard("X")]
         let back = try dec.decode(AppData.self, from: enc.encode(d))
         XCTAssertEqual(back.examsBySemester, d.examsBySemester)
+        XCTAssertEqual(back.pastCourses, d.pastCourses)
     }
 
     /// Google can't hold alerts after midnight of the day itself: those are TAUdo's.

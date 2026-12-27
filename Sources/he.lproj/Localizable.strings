@@ -132,7 +132,6 @@
 "Today:" = "היום:";
 "Tomorrow:" = "מחר:";
 "Open TAUdo at login" = "פתיחת TAUdo בהתחברות";
-"The semester in Settings has ended. Set the new semester's dates so the class markers stay right." = "הסמסטר שמוגדר בהגדרות הסתיים. כדאי לעדכן את תאריכי הסמסטר החדש כדי שסימוני הכיתה יישארו מדויקים.";
 
 "This TAUdo bookmark is out of date" = "‏סימניית TAUdo הזו לא מעודכנת";
 "Install it again from Settings › Moodle › Install sync bookmark…" = "התקינו אותה מחדש בהגדרות › Moodle › התקנת סימניית סנכרון…";
@@ -279,6 +278,15 @@
 "Couldn't check submissions · opening TAUdo" = "לא ניתן היה לבדוק הגשות · פותח את TAUdo";
 
 /* 0.8 */
+"New semester…" = "סמסטר חדש…";
+"New Semester" = "סמסטר חדש";
+"Start Semester" = "התחלת הסמסטר";
+"Finished Courses" = "קורסים שהסתיימו";
+"Past Courses" = "קורסים קודמים";
+"They move to Past Courses with their progress. Their remaining exams stay in the list." = "הם עוברים לקורסים קודמים עם ההתקדמות שלהם. המבחנים שנותרו בהם יישארו ברשימה.";
+"Bring back" = "החזרה לרשימה";
+"Right-click to bring it back" = "לחיצה ימנית כדי להחזיר את הקורס";
+"A new semester is starting. Set its dates and put away the courses you've finished." = "סמסטר חדש מתחיל. כדאי לעדכן את התאריכים ולהעביר הצידה את הקורסים שהסתיימו.";
 "Moodle's calendar came without your upcoming deadlines, so TAUdo kept the ones it had. If they were really cancelled, hide them from the list." = "היומן מ־Moodle הגיע בלי המועדים הקרובים שלכם, אז TAUdo שמר את אלה שהיו. אם הם באמת בוטלו, הסתירו אותם מהרשימה.";
 "Now %@ (was %@)" = "עכשיו %@ (היה %@)";
 "No longer listed: %@" = "כבר לא מופיע: %@";
