@@ -59,10 +59,11 @@ extension AppData {
     func examCatalogs(now: Date) -> [(semester: String, keys: Set<String>)] {
         let current = Arazim.semester(start: settings.semesterStart)
         // Every Moodle course in the feed, ignored ones too: which one an exam shows under is decided when listing.
+        // And every one you're enrolled in: a course with nothing in Moodle's calendar has exams too.
         // Past courses only while this semester has exams of theirs (you put one away before the semester's end).
         let listed = Set((examsBySemester[current] ?? []).compactMap(\.courseKey))
         let past = pastCourseKeys
-        let keys = Set(courses.compactMap(\.moodleKey)).union(events.compactMap(\.courseKey)).subtracting(past).union(past.intersection(listed))
+        let keys = Set(courses.compactMap(\.moodleKey)).union(events.compactMap(\.courseKey)).union(moodleCourseNames.keys).subtracting(past).union(past.intersection(listed))
         let others = examsBySemester.filter { $0.key != current && $0.value.contains { $0.end > now } }
         return ([(current, keys)] + others.sorted { $0.key < $1.key }.map { ($0.key, Set($0.value.compactMap(\.courseKey))) })
             .filter { !$0.1.isEmpty }

@@ -279,6 +279,8 @@ final class AppModel {
         bookmarkProblem = nil
         data.usesExtension = p.auto != nil
         data.settings.moodleBaseURL = p.base
+        // A new course: get its exams now rather than within a day.
+        if let courses = p.courses, !Set(courses.keys).isSubset(of: data.moodleCourseNames.keys) { data.examsFetched = nil }
         data.moodleCourseNames.merge(p.courses ?? [:]) { _, new in new }
         // Per course: one whose page didn't load this time keeps its last one.
         data.moodlePages.merge(p.validPages) { _, new in new }

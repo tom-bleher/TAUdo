@@ -33,6 +33,8 @@ extension AppData {
     /// Starts a semester: sets its dates and moves the finished courses to the past ones, with their progress.
     /// Their exams stay listed (see `examsBySemester`).
     mutating func start(_ s: Semester, archiving finished: Set<UUID>) {
+        // Last semester's enrolments: a course given again now would list its exams. The next submission check brings the new ones.
+        if Arazim.semester(start: s.start) != Arazim.semester(start: settings.semesterStart) { moodleCourseNames = [:] }
         settings.semesterStart = s.start
         settings.semesterEnd = s.end
         settings.fitSemesterEnd()

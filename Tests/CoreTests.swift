@@ -1003,6 +1003,22 @@ final class SemesterTests: XCTestCase {
         XCTAssertTrue(d.pastCourses.isEmpty)
     }
 
+    /// A course with nothing in Moodle's calendar gets its exams too, but only in the semester you're enrolled in it.
+    func testExamsOfCourseWithoutEvents() throws {
+        var d = fall()
+        let quiet = "0321112101 - Computers for Physics"
+        d.moodleCourseNames = [quiet: quiet]
+        let keys = d.examCatalogs(now: now)[0].keys
+        XCTAssertEqual(keys, [key, quiet])
+        let catalog = #"{"03211121": {"exams": [{"moed": "ב", "date": "18/04/2027", "hour": "09:00", "type": "בחינה סופית"}]}}"#
+        _ = d.mergeExams(try Arazim.exams(catalog: Data(catalog.utf8), moodleKeys: keys), semester: "2027a", keys: keys, now: now)
+        XCTAssertEqual(d.deadlines().filter { $0.isExam && $0.event.courseKey == quiet }.count, 1)
+        XCTAssertEqual(d.unlinkedCourseKeys, [], "an exam alone doesn't ask you to add the course")
+        d.start(.next(after: d.settings.semesterStart), archiving: [])
+        XCTAssertFalse(d.examCatalogs(now: now)[0].keys.contains(quiet))
+        XCTAssertTrue(d.exams.contains { $0.courseKey == quiet }, "its exam ahead stays")
+    }
+
     /// Putting a course away before the semester's name changes (midway, or for the summer semester) keeps its exams too.
     func testExamsSurviveArchivingWithinSemester() {
         var d = fall()
