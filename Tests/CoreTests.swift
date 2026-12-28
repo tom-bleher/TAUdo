@@ -930,6 +930,15 @@ final class RecordingTests: XCTestCase {
 }
 
 final class LangTests: XCTestCase {
+    /// From a day on, "ago" counts calendar days, not 24-hour spans.
+    func testRelativeCountsCalendarDays() {
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 16))!
+        let ago = { (hours: Double) in now.addingTimeInterval(-hours * 3600).relative(to: now) }
+        XCTAssertEqual(ago(41), ago(48), "late on the 26th is as long ago as that afternoon")
+        XCTAssertNotEqual(ago(41), ago(24))
+        XCTAssertNotEqual(ago(20), ago(24), "within a day it's hours")
+    }
+
     func testJoinedFollowsFirstPiece() {
         XCTAssertEqual(Lang.isRightToLeft("0366 - אלגברה"), true)
         XCTAssertEqual(Lang.isRightToLeft("Physics 1"), false)

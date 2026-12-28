@@ -59,12 +59,15 @@ enum Lang {
 
 extension Date {
     /// "לפני יומיים" / "2 days ago", in the app's language. Views pass the model's `now`, which ticks each minute, so the
-    /// text keeps up with the clock; anything within that minute (or just ahead of it) reads as now.
+    /// text keeps up with the clock; anything within that minute (or just ahead of it) reads as now. From a day on it
+    /// counts calendar days: late on the 26th is two days before the 28th, not "yesterday".
     func relative(to now: Date) -> String {
         let f = RelativeDateTimeFormatter()
         f.dateTimeStyle = .named
         f.locale = Lang.locale
-        return f.localizedString(for: now.timeIntervalSince(self) < 60 ? now : self, relativeTo: now)
+        let ago = now.timeIntervalSince(self)
+        if ago >= 86400 { return f.localizedString(for: Calendar.current.startOfDay(for: self), relativeTo: Calendar.current.startOfDay(for: now)) }
+        return f.localizedString(for: ago < 60 ? now : self, relativeTo: now)
     }
 
     func long(time: Bool = true) -> String {
