@@ -278,6 +278,80 @@ final class ConnectTests: XCTestCase {
     }
 }
 
+/// Runs extension/gather.js against a pretend Moodle.
+final class GatherTests: XCTestCase {
+    private func moodle() throws -> JSContext {
+        let ctx = try XCTUnwrap(JSContext())
+        ctx.exceptionHandler = { _, e in XCTFail(e?.toString() ?? "") }
+        ctx.evaluateScript(#"""
+            const store = {}, localStorage = {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }};
+            const performance = Date, setTimeout = () => 0, clearTimeout = () => {};
+            class AbortController {}
+            class URL { constructor(u) { this.searchParams = {get: k => (u.match(new RegExp("[?&]" + k + "=([^&]*)")) || [])[1]}; } }
+            // Assignments 1–3 are due, 3 still on the to-do list; course 10 has recordings, 11 has no Panopto block.
+            let asked = [], pending = [3], panoptoDown = false;
+            const events = [1, 2, 3].map(id => ({id, url: "https://m/mod/assign/view.php?id=" + id, modulename: "assign", eventtype: "due",
+                                                 timestart: Math.floor(Date.now() / 1000) + 86400}));
+            const answer = ([method, args]) => {
+              switch (method) {
+                case "core_calendar_get_action_events_by_timesort": return {data: {events: events.filter(e => pending.includes(e.id))}};
+                case "core_calendar_get_calendar_monthly_view": return {data: {weeks: [{days: [{events}]}]}};
+                case "core_course_get_enrolled_courses_by_timeline_classification":
+                  return {data: {courses: [10, 11].map(id => ({id, shortname: "c" + id}))}};
+                case "block_panopto_get_content":
+                  asked.push("panopto " + args.courseid);
+                  return args.courseid === 10 && !panoptoDown ? {data: {recordings: [{name: "r", viewerurl: "https://p/1"}]}} : {error: true};
+                default: return {error: true};
+              }
+            };
+            const fetch = async (url, o = {}) => {
+              if (url.includes("/lib/ajax/")) return {json: async () => JSON.parse(o.body).map(c => answer([c.methodname, c.args]))};
+              if (url.includes("/mod/assign/")) asked.push("assignment " + new URL(url).searchParams.get("id"));
+              return {ok: true, text: async () => '<table class="submissionstatustable"><td class="submissionstatussubmitted">'};
+            };
+            let got;
+            const run = userId => { asked = []; got = null; taudoGather({base: "https://m", sesskey: "s", userId}).then(g => { got = g; }); };
+            """#)
+        ctx.evaluateScript(MoodleConnect.script("gather"))
+        return ctx
+    }
+    /// One check: what it asked Moodle about each assignment and course, and what it reports as submitted.
+    private func check(_ ctx: JSContext, user: Int = 7) -> (asked: [String], submitted: [Int]?) {
+        ctx.evaluateScript("run(\(user))")
+        let list = { (s: String) in ctx.evaluateScript(s)?.toArray() }
+        return ((list("asked.sort()") as? [String]) ?? [], list("got.submitted.sort()") as? [Int])
+    }
+
+    /// A second check reads only what's new, and still reports everything submitted.
+    func testAsksOnlyWhatsNew() throws {
+        let ctx = try moodle()
+        var c = check(ctx)
+        XCTAssertEqual(c.asked, ["assignment 1", "assignment 2", "panopto 10", "panopto 11"])
+        XCTAssertEqual(c.submitted, [1, 2])
+        ctx.evaluateScript("pending = []")
+        c = check(ctx)
+        XCTAssertEqual(c.asked, ["assignment 3", "panopto 10"])
+        XCTAssertEqual(c.submitted, [1, 2, 3])
+        // A submission taken back returns to the to-do list, and is read again once it leaves it.
+        ctx.evaluateScript("pending = [1]")
+        XCTAssertEqual(check(ctx).submitted, [2, 3])
+        ctx.evaluateScript("pending = []")
+        XCTAssertEqual(check(ctx).asked, ["assignment 1", "panopto 10"])
+        XCTAssertEqual(check(ctx, user: 8).asked.count, 5, "someone else on this browser")
+    }
+
+    /// Courses without Panopto are asked again after a week, and an outage doesn't mark any.
+    func testCoursesWithoutPanopto() throws {
+        let ctx = try moodle()
+        ctx.evaluateScript("panoptoDown = true"); _ = check(ctx)
+        ctx.evaluateScript("panoptoDown = false")
+        XCTAssertEqual(check(ctx).asked, ["panopto 10", "panopto 11"])
+        XCTAssertEqual(check(ctx).asked, ["panopto 10"])
+        ctx.evaluateScript("{ const s = JSON.parse(store['taudo.seen']); s.noPanopto[11] -= 8 * 86400000; store['taudo.seen'] = JSON.stringify(s); }")
+        XCTAssertEqual(check(ctx).asked, ["panopto 10", "panopto 11"])
+    }
+}
+
 final class MoodleItemTests: XCTestCase {
     private func place(_ n: String) -> String? {
         MoodleItems.place(n).map { k, p in

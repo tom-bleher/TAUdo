@@ -57,6 +57,7 @@ A macOS menu bar companion for Tel Aviv University students. It shows your Moodl
 
 Some details:
 - The Firefox extension checks everything when you open Moodle, at most once an hour, and only while TAUdo is open. A page that shows an assignment as submitted is reported at once, without asking Moodle for anything. It shares its code with the bookmark ([`extension/`](extension)).
+- To keep checks quick, the browser remembers (in Moodle's site storage) which assignments it confirmed as submitted, and for a week which courses have no recordings block.
 - If Moodle's calendar arrives without any of your upcoming deadlines, TAUdo keeps the ones it had and says so.
 - *New semester…* in Settings › General sets the dates and moves finished courses to Past Courses. The old semester's exams stay until they're over (מועד ב can fall after spring starts), and you're told when an exam's date changes.
 - Google Calendar can't alert you on the day of an all-day event, so with a calendar outside iCloud those reminders come from TAUdo on your Mac.

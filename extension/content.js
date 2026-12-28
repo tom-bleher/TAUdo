@@ -45,7 +45,7 @@
     const claim = until => browser.storage.local.set({...s, next: until});
     await claim(Date.now() + MINUTE);
     if (!await send({ping: true})) return claim(s.next);
-    const {due, ...got} = await taudoGather({base, sesskey: cfg.sesskey, userId: cfg.userId, known: new Set(s.known)});
+    const {due, ...got} = await taudoGather({base, sesskey: cfg.sesskey, userId: cfg.userId});
     if (await send(taudoFit({v: TAUDO_VERSION, base, auto: true, ...got}))) await remember(got, due);
     else await claim(Date.now() + 10 * MINUTE);
   };

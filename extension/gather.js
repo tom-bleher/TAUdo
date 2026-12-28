@@ -23,12 +23,17 @@ const taudoAjax = (base, sesskey) => async (calls, signal) =>
     method: "POST", credentials: "include", headers: {"Content-Type": "application/json"}, signal,
     body: JSON.stringify(calls.map((c, i) => ({index: i, methodname: c[0], args: c[1]})))})).json();
 
-// `known`: event IDs already confirmed as submitted, reported again without reading their pages.
-async function taudoGather({base, sesskey, userId, known = new Set()}) {
+async function taudoGather({base, sesskey, userId}) {
   // Milliseconds each part took, sent along so slow syncs can be traced.
   const t0 = performance.now(), took = {};
   const timed = (k, p) => p.then(v => { took[k] = Math.round(performance.now() - t0); return v; });
   const ajax = taudoAjax(base, sesskey);
+  // What this browser's last check found, kept in Moodle's site storage, so it isn't asked again: the event IDs confirmed
+  // as submitted, and the courses without a Panopto block with when that was (looked at again after a week).
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem("taudo.seen")) || {}; } catch (e) {}
+  if (!userId || seen.user !== userId) seen = {user: userId, submitted: [], noPanopto: {}};
+  const known = new Set(seen.submitted), noPanopto = {...seen.noPanopto}, WEEK = 7 * 86400000;
   const courses = {};
   // Moodle runs one request per session at a time (session lock). Panopto's block lets go of the lock before asking
   // Panopto, so it starts first and its waiting overlaps the rest.
@@ -36,11 +41,14 @@ async function taudoGather({base, sesskey, userId, known = new Set()}) {
   // block's HTML); a course without the block just errors. Whatever hasn't answered within the time limit waits
   // for the next click (TAUdo keeps each course's last list).
   const recordings = {};
+  let hasPanopto = false;
   const panoptoCourse = async c => {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
     try {
       const [x] = await ajax([["block_panopto_get_content", {courseid: c.id}]], ctl.signal);
+      if (x && x.error) noPanopto[c.id] = Date.now();
       if (!x || x.error || x.data == null) return;
+      hasPanopto = true;
       let items = [];
       if (typeof x.data === "string") {
         const doc = new DOMParser().parseFromString(x.data, "text/html");
@@ -87,7 +95,7 @@ async function taudoGather({base, sesskey, userId, known = new Set()}) {
       const [en] = await ajax([["core_course_get_enrolled_courses_by_timeline_classification", {classification: "inprogress", limit: 0, offset: 0, sort: "fullname"}]]);
       const list = en && !en.error && en.data && en.data.courses ? en.data.courses : [];
       list.forEach(c => { if (c.shortname) courses[c.shortname] = c.fullname || c.shortname; });
-      const todo = list.filter(c => c.id && c.shortname).slice(0, 20);
+      const todo = list.filter(c => c.id && c.shortname && !(Date.now() - noPanopto[c.id] < WEEK)).slice(0, 20);
       const pagesFor = async () => {
         const ids = await calendarCourseIDs;
         return coursePages(list.filter(c => c.id && c.shortname && (!ids || ids.has(c.id))));
@@ -209,6 +217,10 @@ async function taudoGather({base, sesskey, userId, known = new Set()}) {
   };
   const link = timed("link", exportLink());
   const [, , exportURL] = await Promise.all([timed("panopto", panopto()), timed("submissions", submissions()), link]);
+  // When no course answered, the errors may be Panopto's or Moodle's: they say nothing about the courses.
+  try {
+    localStorage.setItem("taudo.seen", JSON.stringify({user: userId, submitted: submitted || seen.submitted, noPanopto: hasPanopto ? noPanopto : seen.noPanopto}));
+  } catch (e) {}
   return {exportURL, submitted, links, due, courses, pages, recordings, took};
 }
 
