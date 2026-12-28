@@ -19,6 +19,7 @@ struct AppWindow: View {
         }
         .frame(minWidth: 520, minHeight: 420)
         .toolbar {
+            if #available(macOS 26, *) { logo.sharedBackgroundVisibility(.hidden) } else { logo }
             ToolbarItem(placement: .principal) { TabPicker(tab: $tab) }
             ToolbarItemGroup(placement: .primaryAction) { TabActions(tab: $tab, adding: $adding) }
         }
@@ -29,6 +30,11 @@ struct AppWindow: View {
             model.refreshIfStale()
         }
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// Beside the title, without the glass a button gets.
+    private var logo: some ToolbarContent {
+        ToolbarItem(placement: .navigation) { Image(nsImage: Logo.menuBarImage).accessibilityHidden(true) }
     }
 
     private var subtitle: String {

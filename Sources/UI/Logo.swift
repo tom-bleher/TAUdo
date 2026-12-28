@@ -2,7 +2,7 @@ import AppKit
 
 /// The TAUdo logo: three circles as a checklist — done (a solid circle with a ✓), in progress (a heavy ring),
 /// to do (interlocking rings). The rings are taken from Tel Aviv University's logo artwork (its trademark).
-/// - Menu bar and README: the whole logo.
+/// - Menu bar, window title and README: the whole logo.
 /// - App icon: the check circle on a white tile.
 /// - DMG window: the rings with an empty slot for the check circle, which you fill by dragging the app in.
 enum Logo {
@@ -117,7 +117,7 @@ enum Logo {
 
     private static let ringPaths = tauRings.map { svgPath($0.d, offset: p($0.dx, $0.dy)) }
 
-    /// Menu bar template image (follows light/dark menu bar automatically).
+    /// Template image for the menu bar and the window's title (follows light and dark automatically).
     static let menuBarImage: NSImage = {
         let h: CGFloat = 16
         let img = NSImage(size: NSSize(width: logoWidth(height: h), height: h), flipped: false) { _ in
