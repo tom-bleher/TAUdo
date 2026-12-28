@@ -8,7 +8,7 @@ enum BrowserHost {
     static let extensionID = "taudo@tom-bleher.github.io"
     /// The signed extension: scripts/extension.sh publishes it.
     /// Until it has, Settings doesn't offer it.
-    static let isPublished = false
+    static let isPublished = true
     static let download = URL(string: "https://github.com/tom-bleher/TAUdo/releases/download/extension/taudo.xpi")!
 
     /// Firefox passes the manifest's path and the extension's ID.

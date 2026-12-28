@@ -5,3 +5,4 @@ dist/
 Sources/Info.plist
 .DS_Store
 *sparkle-key*
+extension/.amo-upload-uuid
