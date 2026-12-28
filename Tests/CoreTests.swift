@@ -236,6 +236,22 @@ final class ConnectTests: XCTestCase {
         XCTAssertNil(d.moodleURL(for: ev("manual-x")))
     }
 
+    /// The panel asks about submissions once a deadline passed since the last check, or when you refresh long after it.
+    func testUncheckedSubmissions() {
+        let now = Date.now
+        var d = AppData.initial
+        d.events = [("1", -3600.0), ("2", 7 * 86400)].map { id, t in
+            MoodleEvent(uid: "\(id)@moodle.tau.ac.il", summary: "יש להגיש את 'תרגיל בית \(id)'", categories: ["0366110001 - חשבון"],
+                        start: now.addingTimeInterval(t), end: now.addingTimeInterval(t))
+        }
+        let ids = { (refreshed: Date?) in d.uncheckedSubmissions(now: now, refreshed: refreshed).compactMap(\.event.moodleEventID) }
+        d.lastStatusCheck = now.addingTimeInterval(-86400)
+        XCTAssertEqual(ids(nil), [1])
+        XCTAssertEqual(ids(now), [1, 2], "handed in early")
+        d.lastStatusCheck = now.addingTimeInterval(-600)
+        XCTAssertEqual(ids(now), [], "just checked")
+    }
+
     /// Bookmarks before version 4 inferred "submitted" from Moodle's to-do list, which also drops assignments whose
     /// completion condition (e.g. "view") is met: their reports are ignored.
     func testOldBookmarksReportNoSubmissions() throws {

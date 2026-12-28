@@ -100,6 +100,15 @@ extension AppData {
         deadlines().filter { !$0.isExam }
     }
 
+    /// Moodle deadlines that aren't ticked but may have been handed in, which only another submission check can tell: those
+    /// of the last week that passed since the last check, and the upcoming ones too if you refreshed over an hour after it.
+    func uncheckedSubmissions(now: Date, refreshed: Date?) -> [Deadline] {
+        let checked = lastStatusCheck ?? .distantPast
+        let since = max(checked, now.addingTimeInterval(-7 * 86400))
+        let asked = refreshed.map { $0.timeIntervalSince(checked) > 3600 } ?? false
+        return dueDeadlines().filter { !$0.isDone && !$0.isExtra && $0.due > since && ($0.due < now || asked) }
+    }
+
     /// Applies Moodle "submitted" reports: marks newly submitted deadlines done, never undoes anything.
     /// Each deadline is applied once, so unticking one by hand sticks. Returns the deadlines it marked done.
     @discardableResult

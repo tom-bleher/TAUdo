@@ -28,9 +28,13 @@ enum Snapshot {
         // And a semester that's over, with a course put away.
         busy.pastCourses = [.standard("פיזיקה קלאסית 1")]
         busy.settings.semesterStart = .now.addingTimeInterval(-300 * 86400)
+        // Refreshed long after submissions were last checked.
+        busy.lastStatusCheck = .now.addingTimeInterval(-41 * 3600)
+        let states = AppModel(data: busy, persist: false)
+        states.refreshedByHand = .now
         let savedDone = UserDefaults.standard.object(forKey: "panelShowsDone")
         UserDefaults.standard.set(true, forKey: "panelShowsDone")
-        render(PanelView(adding: true), model: AppModel(data: busy, persist: false), width: PanelView.width,
+        render(PanelView(adding: true), model: states, width: PanelView.width,
                to: dir.appendingPathComponent("panel-states\(suffix).png"), dark: dark)
         UserDefaults.standard.set(savedDone, forKey: "panelShowsDone")
         render(InMenuBar(dark: dark), model: model, width: InMenuBar.width, to: dir.appendingPathComponent("menubar\(suffix).png"), dark: dark)

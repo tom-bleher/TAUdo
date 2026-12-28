@@ -124,7 +124,7 @@ struct TabActions: View {
     var body: some View {
         Button { if tab == .courses { tab = .due }; adding.toggle() } label: { Image(systemName: "plus") }
             .help(Text("Add exam or deadline")).keyboardShortcut("n")
-        Button { Task { await model.refresh() } } label: {
+        Button { model.refreshedByHand = .now; Task { await model.refresh() } } label: {
             if model.syncing { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
         }
         .disabled(model.syncing).help(model.data.usesExtension ? Text("Refresh deadlines from Moodle. Submissions update while you use Moodle in Firefox.")
@@ -171,7 +171,7 @@ struct PanelContent: View {
                 if p.reinstall { InstallSyncButton().controlSize(.small) } else { Button("Open Moodle") { model.openMoodle() }.controlSize(.small) }
             }
         } else if !model.uncheckedSubmissions.isEmpty {
-            // Submission status comes only from the browser: ask once a deadline has passed since the last check.
+            // Submission status comes only from the browser: ask once a deadline has passed since the last check, or when you refresh.
             Notice(text: model.data.usesExtension
                        ? String(localized: "Submitted something? Open Moodle in Firefox and TAUdo marks it here.")
                        : String(localized: "Submitted something? Click the TAUdo bookmark on Moodle to mark it here."),

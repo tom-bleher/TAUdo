@@ -15,6 +15,8 @@ final class AppModel {
     var feedNeedsReconnect = false
     /// Set when the last bookmark click didn't get through; cleared by the next one that does.
     var bookmarkProblem: BookmarkProblem?
+    /// When you last pressed Refresh, until the panel closes: it doesn't check submissions, so the panel says what does.
+    var refreshedByHand: Date?
     var calendarStatus: String?
     /// Calendars TAUdo may write to (empty until calendar access is granted).
     var calendarChoices: [CalendarSync.Choice] = []
@@ -533,7 +535,7 @@ final class AppModel {
     }
 
     func panelDidOpen() { frozenLabel = menuLabel; panelOpen = true }
-    func panelDidClose() { panelOpen = false }
+    func panelDidClose() { panelOpen = false; refreshedByHand = nil }
 
     // MARK: Derived
 
@@ -556,12 +558,7 @@ final class AppModel {
 
     var next: Deadline? { open.first { $0.due >= now } }
 
-    /// Moodle deadlines of the last week that passed since the bookmark last checked submissions and aren't ticked:
-    /// whether they were handed in is known only once the bookmark is clicked again.
-    var uncheckedSubmissions: [Deadline] {
-        let since = max(data.lastStatusCheck ?? .distantPast, now.addingTimeInterval(-7 * 86400))
-        return deadlines.filter { !$0.isDone && !$0.isExtra && !$0.isExam && $0.due < now && $0.due > since }
-    }
+    var uncheckedSubmissions: [Deadline] { data.uncheckedSubmissions(now: now, refreshed: refreshedByHand) }
 
     /// "Submissions checked 2 days ago": when the bookmark last told TAUdo what you've handed in.
     var submissionsStatus: String {
