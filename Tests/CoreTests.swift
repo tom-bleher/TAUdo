@@ -240,7 +240,7 @@ final class ConnectTests: XCTestCase {
     func testUncheckedSubmissions() {
         let now = Date.now
         var d = AppData.initial
-        d.events = [("1", -3600.0), ("2", 7 * 86400)].map { id, t in
+        d.events = [("1", -3600.0), ("2", 7 * 86400.0)].map { id, t in
             MoodleEvent(uid: "\(id)@moodle.tau.ac.il", summary: "יש להגיש את 'תרגיל בית \(id)'", categories: ["0366110001 - חשבון"],
                         start: now.addingTimeInterval(t), end: now.addingTimeInterval(t))
         }

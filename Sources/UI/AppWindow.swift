@@ -19,7 +19,11 @@ struct AppWindow: View {
         }
         .frame(minWidth: 520, minHeight: 420)
         .toolbar {
+            #if compiler(>=6.2)  // Xcode 26: older ones don't have this call.
             if #available(macOS 26, *) { logo.sharedBackgroundVisibility(.hidden) } else { logo }
+            #else
+            logo
+            #endif
             ToolbarItem(placement: .principal) { TabPicker(tab: $tab) }
             ToolbarItemGroup(placement: .primaryAction) { TabActions(tab: $tab, adding: $adding) }
         }
